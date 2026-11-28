@@ -29,4 +29,4 @@ npm run build:win     # hasilkan .exe
 npx cap add android && npx cap sync android && npx cap open android   # APK lewat Android Studio
 ```
 
-iPhone tidak bisa memasang APK; pakai versi web.
+
