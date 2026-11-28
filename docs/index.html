@@ -1,0 +1,1843 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulasi Kriptografi</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+  html { color-scheme: light; }
+  body { margin: 0; }
+  [hidden] { display: none !important; }
+
+  /* Layout: hero ringan, tab berbentuk pil, lalu kartu-kartu besar yang membulat.
+     Setiap tab punya satu warna sendiri supaya terasa seperti ruang yang berbeda. */
+  :root {
+    --bg: #F4F6FC;
+    --surface: #FFFFFF;
+    --surface-2: #EDF0FA;
+    --ink: #1D2340;
+    --muted: #5A6283;
+    --line: #E1E5F2;
+    --shadow: 0 1px 2px rgba(29, 35, 64, .06), 0 10px 28px rgba(29, 35, 64, .07);
+    --shadow-sm: 0 1px 2px rgba(29, 35, 64, .08), 0 2px 8px rgba(29, 35, 64, .05);
+    --on-acc: #FFFFFF;
+    --c-intro: #1A5FB8;  --c-intro-soft: #DCEBFF;
+    --c-caesar: #B7410E; --c-caesar-soft: #FFE8DA;
+    --c-vig: #0A6F64;    --c-vig-soft: #D9F3EE;
+    --c-aes: #4C3FD0;    --c-aes-soft: #E5E2FF;
+    --c-cmp: #B0306B;    --c-cmp-soft: #FBE1EC;
+    --ok: #167A46;  --ok-soft: #DDF4E7;
+    --bad: #B3261E; --bad-soft: #FDE4E1;
+    --font-display: "Baloo 2", "Nunito", system-ui, sans-serif;
+    --font-body: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0F1226; --surface: #181C36; --surface-2: #20254A; --ink: #E9ECFA; --muted: #A5ACCF; --line: #2B315C;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 10px 28px rgba(0, 0, 0, .35);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, .4), 0 2px 8px rgba(0, 0, 0, .25);
+      --on-acc: #14162B;
+      --c-intro: #7DB6FF;  --c-intro-soft: #172E52;
+      --c-caesar: #FF9D66; --c-caesar-soft: #3A2518;
+      --c-vig: #4FD8C4;    --c-vig-soft: #123430;
+      --c-aes: #A9A1FF;    --c-aes-soft: #26225A;
+      --c-cmp: #FF8FBE;    --c-cmp-soft: #3E1A2D;
+      --ok: #5BD08F; --ok-soft: #12301F; --bad: #FF8A80; --bad-soft: #3C1A18;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0F1226; --surface: #181C36; --surface-2: #20254A; --ink: #E9ECFA; --muted: #A5ACCF; --line: #2B315C;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 10px 28px rgba(0, 0, 0, .35);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, .4), 0 2px 8px rgba(0, 0, 0, .25);
+    --on-acc: #14162B;
+    --c-intro: #7DB6FF;  --c-intro-soft: #172E52;
+    --c-caesar: #FF9D66; --c-caesar-soft: #3A2518;
+    --c-vig: #4FD8C4;    --c-vig-soft: #123430;
+    --c-aes: #A9A1FF;    --c-aes-soft: #26225A;
+    --c-cmp: #FF8FBE;    --c-cmp-soft: #3E1A2D;
+    --ok: #5BD08F; --ok-soft: #12301F; --bad: #FF8A80; --bad-soft: #3C1A18;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.65;
+    padding-block: 28px 110px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .page { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+  h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; margin: 0; text-wrap: balance; }
+  p { margin: 0; }
+  code, .mono { font-family: var(--font-mono); font-size: .9em; }
+  :focus-visible { outline: 3px solid var(--acc, var(--c-intro)); outline-offset: 2px; }
+
+  /* ---------- Layar pembuka: gembok terbuka ---------- */
+  .splash { position: fixed; inset: 0; z-index: 100; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+    animation: splash-out .5s ease 2.1s forwards; cursor: pointer; }
+  .splash.gone { display: none; }
+  .splash svg { width: 120px; height: 135px; overflow: visible; }
+  .splash .body { fill: var(--c-intro); animation: body-col .4s ease 1.05s forwards; }
+  .splash .shackle { fill: none; stroke: var(--c-intro); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round;
+    transform-box: fill-box; transform-origin: 0% 100%; animation: shackle-open 1.1s cubic-bezier(.3, 1.3, .5, 1) .9s forwards, shackle-col .4s ease 1.05s forwards; }
+  .splash .hole { fill: var(--on-acc); }
+  .splash .lockwrap { animation: lock-shake .5s ease .35s, lock-pop .5s ease 1.05s; }
+  .splash .ring { fill: none; stroke: var(--ok); stroke-width: 3; opacity: 0; transform-box: fill-box; transform-origin: center; animation: ring 0.8s ease-out 1.1s; }
+  .splash .txt { font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; color: var(--muted); display: grid; }
+  .splash .txt span { grid-area: 1 / 1; text-align: center; }
+  .splash .t2 { color: var(--ok); opacity: 0; animation: fade-in .3s ease 1.1s forwards; }
+  .splash .t1 { animation: fade-out .2s ease 1.05s forwards; }
+  .splash .bar { width: 120px; height: 4px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+  .splash .bar i { display: block; height: 100%; width: 100%; background: var(--c-intro); transform-origin: left; transform: scaleX(0); animation: bar 1.1s ease-in-out forwards; }
+  @keyframes bar { to { transform: scaleX(1); } }
+  @keyframes splash-out { to { opacity: 0; visibility: hidden; } }
+  @keyframes body-col { to { fill: var(--ok); } }
+  @keyframes shackle-col { to { stroke: var(--ok); } }
+  @keyframes shackle-open { 0% { transform: none; } 35% { transform: translateY(-12px); } 100% { transform: translateY(-12px) rotate(-32deg); } }
+  @keyframes lock-shake { 0%, 100% { transform: none; } 25% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } 75% { transform: rotate(-3deg); } }
+  @keyframes lock-pop { 50% { transform: scale(1.08); } }
+  @keyframes ring { 0% { opacity: .9; transform: scale(.7); } 100% { opacity: 0; transform: scale(1.9); } }
+  @keyframes fade-in { to { opacity: 1; } }
+  @keyframes fade-out { to { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    .splash, .splash * { animation-duration: .01s !important; animation-delay: 0s !important; }
+    .splash { animation: splash-out .3s ease .6s forwards !important; }
+  }
+
+  /* ---------- Hero ---------- */
+  .hero { padding: 6px 4px 0; }
+  .kicker { font-weight: 800; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--c-intro); margin-bottom: 8px; }
+  .hero h1 { font-size: clamp(2.1rem, 6vw, 3.2rem); font-weight: 800; letter-spacing: -.01em; margin-bottom: 12px; }
+  .hero .lead { color: var(--muted); max-width: 52ch; }
+
+  /* ---------- Menu gooey (pojok kanan bawah) ---------- */
+  .goo { --cur: var(--c-intro); position: fixed; z-index: 50; width: 56px; height: 56px;
+    right: max(16px, env(safe-area-inset-right, 0px)); bottom: max(16px, env(safe-area-inset-bottom, 0px)); }
+  .goo[data-cur="caesar"] { --cur: var(--c-caesar); }
+  .goo[data-cur="vigenere"] { --cur: var(--c-vig); }
+  .goo[data-cur="aes"] { --cur: var(--c-aes); }
+  .goo[data-cur="cmp"] { --cur: var(--c-cmp); }
+  .goo-scrim { position: fixed; inset: 0; z-index: 49; background: color-mix(in srgb, var(--bg) 70%, transparent);
+    backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility .25s; }
+  .goo.open ~ .goo-scrim, .goo-scrim.on { opacity: 1; visibility: visible; }
+  /* lapisan blob: hanya bentuk, dikenai filter gooey. Teks ada di lapisan lain agar tidak ikut kabur. */
+  .goo-blobs { position: absolute; right: 0; bottom: 0; width: 56px; height: 380px; filter: url(#goo-f); pointer-events: none; }
+  .blob { position: absolute; left: 4px; bottom: 4px; width: 48px; height: 48px; border-radius: 50%; background: var(--acc);
+    transform: translateY(0) scale(.4); transition: transform .55s cubic-bezier(.34, 1.45, .5, 1); transition-delay: calc((5 - var(--n)) * 45ms); }
+  .goo.open .blob { transform: translateY(calc(var(--n) * -60px - 4px)) scale(1); }
+  .blob.main { left: 0; bottom: 0; width: 56px; height: 56px; background: var(--cur); transform: none; transition: background-color .3s ease; }
+  .goo.open .blob.main { transform: scale(.94); }
+  .goo-item { position: absolute; right: 4px; bottom: 4px; width: 48px; height: 48px; border-radius: 50%; border: 0; padding: 0; cursor: pointer;
+    background: transparent; color: var(--on-acc); display: grid; place-items: center; font: inherit;
+    opacity: 0; visibility: hidden; transform: translateY(0) scale(.4);
+    transition: transform .55s cubic-bezier(.34, 1.45, .5, 1), opacity .2s ease, visibility 0s linear .3s; transition-delay: calc((5 - var(--n)) * 45ms), calc((5 - var(--n)) * 45ms), .3s; }
+  .goo.open .goo-item { opacity: 1; visibility: visible; transform: translateY(calc(var(--n) * -60px - 4px)) scale(1);
+    transition-delay: calc((5 - var(--n)) * 45ms), calc((5 - var(--n)) * 45ms), 0s; }
+  .goo-item svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .goo-item .lbl { position: absolute; right: 58px; top: 50%; transform: translateY(-50%); white-space: nowrap; font-weight: 800; font-size: .92rem;
+    background: var(--surface); color: var(--ink); padding: 6px 14px; border-radius: 999px; box-shadow: var(--shadow-sm); }
+  .goo-item[aria-selected="true"] .lbl { background: var(--acc); color: var(--on-acc); }
+  .goo-item[aria-selected="true"] { box-shadow: 0 0 0 3px var(--ink) inset; }
+  .goo-item:focus-visible, .goo-toggle:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  .goo-item[data-tab="intro"]  { --acc: var(--c-intro); }
+  .goo-item[data-tab="caesar"] { --acc: var(--c-caesar); }
+  .goo-item[data-tab="vigenere"] { --acc: var(--c-vig); }
+  .goo-item[data-tab="aes"]    { --acc: var(--c-aes); }
+  .goo-item[data-tab="cmp"]    { --acc: var(--c-cmp); }
+  .blob[data-tab="intro"]  { --acc: var(--c-intro); }
+  .blob[data-tab="caesar"] { --acc: var(--c-caesar); }
+  .blob[data-tab="vigenere"] { --acc: var(--c-vig); }
+  .blob[data-tab="aes"]    { --acc: var(--c-aes); }
+  .blob[data-tab="cmp"]    { --acc: var(--c-cmp); }
+  .goo-toggle { position: absolute; right: 0; bottom: 0; width: 56px; height: 56px; border-radius: 50%; border: 0; padding: 0; cursor: pointer;
+    background: transparent; color: var(--on-acc); display: grid; place-items: center; }
+  .goo-toggle i { grid-area: 1 / 1; width: 22px; height: 3px; border-radius: 3px; background: currentColor; transition: transform .35s cubic-bezier(.34, 1.45, .5, 1), opacity .2s ease; }
+  .goo-toggle i:nth-child(1) { transform: translateY(-7px); }
+  .goo-toggle i:nth-child(3) { transform: translateY(7px); }
+  .goo.open .goo-toggle i:nth-child(1) { transform: rotate(45deg); }
+  .goo.open .goo-toggle i:nth-child(2) { opacity: 0; transform: scaleX(.2); }
+  .goo.open .goo-toggle i:nth-child(3) { transform: rotate(-45deg); }
+  .goo-cur { position: absolute; right: 64px; bottom: 12px; white-space: nowrap; font-weight: 800; font-size: .9rem; background: var(--surface); color: var(--ink);
+    padding: 5px 14px; border-radius: 999px; box-shadow: var(--shadow-sm); pointer-events: none; transition: opacity .2s ease, transform .3s ease; }
+  .goo.open .goo-cur { opacity: 0; transform: translateX(10px); }
+  .goo-shadow { position: absolute; inset: 0; border-radius: 50%; box-shadow: var(--shadow); pointer-events: none; }
+
+  /* ---------- Panel dan kartu ---------- */
+  .panel { --acc: var(--c-intro); --acc-soft: var(--c-intro-soft); display: flex; flex-direction: column; gap: 22px; }
+  #panel-caesar   { --acc: var(--c-caesar); --acc-soft: var(--c-caesar-soft); }
+  #panel-vigenere { --acc: var(--c-vig);    --acc-soft: var(--c-vig-soft); }
+  #panel-aes      { --acc: var(--c-aes);    --acc-soft: var(--c-aes-soft); }
+  #panel-cmp      { --acc: var(--c-cmp);    --acc-soft: var(--c-cmp-soft); }
+
+  .card { background: var(--surface); border-radius: 24px; padding: 24px; box-shadow: var(--shadow); min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+  @media (max-width: 520px) { .card { padding: 18px; border-radius: 20px; } }
+  .card h2 { font-size: 1.45rem; font-weight: 700; }
+  .card .sub { color: var(--muted); max-width: 66ch; }
+  .badge {
+    align-self: flex-start; font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+    background: var(--acc-soft); color: var(--acc); padding: 3px 12px; border-radius: 999px;
+  }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+  @media (max-width: 760px) { .two { grid-template-columns: minmax(0, 1fr); } }
+  .stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+  /* ---------- Form ---------- */
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field[hidden] { display: none; }
+  .label { font-size: .75rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  input[type="text"], input[type="number"], input[type="password"], textarea {
+    font-family: var(--font-mono); font-size: .95rem; color: var(--ink);
+    background: var(--surface-2); border: 2px solid transparent; border-radius: 14px;
+    padding: 11px 14px; width: 100%; min-width: 0;
+  }
+  input:focus, textarea:focus { outline: none; border-color: var(--acc); background: var(--surface); }
+  textarea { resize: vertical; min-height: 84px; line-height: 1.5; }
+  input[type="range"] { width: 100%; accent-color: var(--acc); }
+  .check { display: flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--muted); cursor: pointer; }
+  .check input { accent-color: var(--acc); width: 18px; height: 18px; }
+  .error { color: var(--bad); font-size: .9rem; min-height: 1.2em; }
+  .btn {
+    font: inherit; font-weight: 800; cursor: pointer; background: var(--acc); color: var(--on-acc);
+    border: 0; border-radius: 999px; padding: 11px 22px; align-self: flex-start;
+  }
+  .btn:disabled { opacity: .6; cursor: progress; }
+  .btn.small { padding: 4px 12px; font-size: .8rem; background: var(--acc-soft); color: var(--acc); }
+
+  .out {
+    font-family: var(--font-mono); font-size: 1.05rem; background: var(--surface-2); border-radius: 14px;
+    padding: 12px 14px; min-height: 3em; overflow-wrap: anywhere; white-space: pre-wrap;
+  }
+  .out.cipher { color: var(--acc); }
+  .out.long { font-size: .82rem; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .pill { display: inline-block; align-self: flex-start; font-size: .85rem; font-weight: 700; padding: 4px 12px; border-radius: 999px; }
+  .pill.ok { background: var(--ok-soft); color: var(--ok); }
+  .pill.bad { background: var(--bad-soft); color: var(--bad); }
+  .pill.idle { background: var(--surface-2); color: var(--muted); }
+  .status { font-size: .9rem; }
+  .status.ok { color: var(--ok); } .status.bad { color: var(--bad); }
+
+  /* ---------- Pilihan metode ---------- */
+  .seg { display: flex; flex-wrap: wrap; gap: 4px; background: var(--surface-2); padding: 5px; border-radius: 20px; width: fit-content; max-width: 100%; }
+  .seg button { font: inherit; font-weight: 800; border: 0; background: transparent; color: var(--muted); padding: 8px 16px; border-radius: 16px; cursor: pointer; }
+  .seg button[aria-checked="true"] { background: var(--surface); color: var(--acc); box-shadow: var(--shadow-sm); }
+
+  /* ---------- Alur pengirim, penyadap, penerima ---------- */
+  .flow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  @media (max-width: 860px) { .flow { grid-template-columns: minmax(0, 1fr); } }
+  .who { background: var(--surface-2); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .who header { display: flex; align-items: center; gap: 10px; }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--acc-soft); color: var(--acc); flex: none; }
+  .who-title { font-family: var(--font-display); font-weight: 700; font-size: 1.1rem; line-height: 1.1; }
+  .who-sub { font-size: .8rem; color: var(--muted); line-height: 1.3; }
+  .bubble { background: var(--surface); border-radius: 18px 18px 18px 4px; padding: 10px 14px; font-family: var(--font-mono); font-size: .92rem; overflow-wrap: anywhere; white-space: pre-wrap; min-height: 2.8em; }
+  .bubble.cipher { color: var(--acc); }
+  .note { font-size: .85rem; color: var(--muted); line-height: 1.5; }
+  .mini-label { font-size: .7rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: -4px; }
+
+  /* ---------- Langkah per huruf ---------- */
+  .steps { display: flex; flex-wrap: wrap; gap: 10px; }
+  .step {
+    font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 1px;
+    min-width: 4.4rem; padding: 10px 8px 9px; border-radius: 18px; border: 2px solid transparent;
+    background: var(--surface-2); color: var(--ink); font-family: var(--font-mono);
+  }
+  .step[aria-pressed="true"] { border-color: var(--acc); background: var(--acc-soft); }
+  .st-in { font-size: 1.4rem; font-weight: 700; line-height: 1.2; }
+  .st-key { font-size: .72rem; color: var(--muted); }
+  .st-math { font-size: .74rem; color: var(--muted); }
+  .st-eq { font-size: .74rem; color: var(--muted); }
+  .st-arrow { color: var(--muted); font-size: .8rem; line-height: 1; }
+  .st-out { font-size: 1.4rem; font-weight: 700; line-height: 1.2; color: var(--acc); }
+
+  .scroll { overflow-x: auto; padding-bottom: 6px; }
+  .strip { display: grid; grid-template-columns: repeat(26, minmax(2rem, 1fr)); gap: 4px; min-width: 56rem; margin-bottom: 8px; }
+  .strip .t { display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 10px; background: var(--surface-2); padding: 4px 0; font-family: var(--font-mono); font-weight: 700; }
+  .strip .t i { font-style: normal; font-weight: 400; font-size: .62rem; color: var(--muted); }
+  .strip .t.on { background: var(--acc-soft); color: var(--acc); }
+  .strip.bottom .t { color: var(--acc); }
+  .strip .t.sel { background: var(--acc); color: var(--on-acc); }
+  .strip .t.sel i { color: var(--on-acc); }
+
+  table.tabula { border-collapse: separate; border-spacing: 2px; font-family: var(--font-mono); font-size: .72rem; }
+  .tabula th, .tabula td { width: 1.75rem; height: 1.75rem; text-align: center; border-radius: 6px; padding: 0; }
+  .tabula th { color: var(--muted); font-weight: 700; }
+  .tabula td { background: var(--surface-2); }
+  .tabula td.hl, .tabula th.hl { background: var(--acc-soft); color: var(--acc); }
+  .tabula td.hit { background: var(--acc); color: var(--on-acc); font-weight: 700; }
+
+  /* ---------- Bagian-bagian AES ---------- */
+  .parts { display: flex; flex-direction: column; gap: 10px; }
+  .part .meta { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
+  .swatch { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  .s-salt { background: var(--c-aes); } .s-nonce { background: var(--c-caesar); } .s-ct { background: var(--c-vig); } .s-tag { background: var(--c-cmp); }
+  .part code { display: block; background: var(--surface-2); border-radius: 12px; padding: 8px 12px; font-size: .78rem; overflow-wrap: anywhere; }
+
+  /* ---------- Penjelasan ---------- */
+  .learn { border-top: 2px solid var(--line); }
+  .learn > summary {
+    cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    font-family: var(--font-display); font-weight: 700; font-size: 1.2rem; padding: 14px 0; line-height: 1.25;
+  }
+  .learn > summary::-webkit-details-marker { display: none; }
+  .learn > summary::after {
+    content: "+"; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none;
+    background: var(--acc-soft); color: var(--acc); font-family: var(--font-body); font-weight: 800; font-size: 1.1rem;
+  }
+  .learn[open] > summary::after { content: "–"; }
+  .learn .body { display: flex; flex-direction: column; gap: 12px; padding-bottom: 18px; max-width: 70ch; }
+  .learn ul, .learn ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
+  .learn li::marker { color: var(--acc); font-weight: 800; }
+  .formula { font-family: var(--font-mono); font-size: .92rem; background: var(--surface-2); border-radius: 14px; padding: 12px 14px; overflow-x: auto; white-space: pre; }
+  .tip { background: var(--acc-soft); border-radius: 16px; padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; }
+  .tip b { color: var(--acc); }
+  .tip ul { margin: 0; padding-left: 1.2em; }
+  .words { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+  .word { background: var(--surface-2); border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+  .word h3 { font-size: 1.05rem; color: var(--acc); }
+  .word p { font-size: .92rem; color: var(--muted); line-height: 1.55; }
+  .worked { border-collapse: separate; border-spacing: 4px; font-family: var(--font-mono); font-size: .88rem; }
+  .worked th { text-align: left; font-family: var(--font-body); font-size: .72rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); padding-right: 10px; white-space: nowrap; }
+  .worked td { background: var(--surface-2); border-radius: 8px; padding: 5px 10px; text-align: center; min-width: 2.6rem; font-variant-numeric: tabular-nums; }
+  .worked tr.res td { background: var(--acc-soft); color: var(--acc); font-weight: 700; }
+  dl.kv { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; }
+  dl.kv dt { font-family: var(--font-mono); font-size: .88rem; color: var(--acc); font-weight: 700; }
+  dl.kv dd { margin: 0; }
+  @media (max-width: 520px) { dl.kv { grid-template-columns: minmax(0, 1fr); gap: 0; } dl.kv dd { margin-bottom: 8px; } }
+
+  /* ---------- Perbandingan ---------- */
+  .cmp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+  .cmp-item { background: var(--surface-2); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .cmp-item h3 { font-size: 1.05rem; }
+  .cmp-row { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 4px 10px; font-size: .92rem; line-height: 1.5; }
+  .cmp-row .dot { width: 10px; height: 10px; border-radius: 50%; margin-top: .45em; }
+  .d-c { background: var(--c-caesar); } .d-v { background: var(--c-vig); } .d-a { background: var(--c-aes); }
+  .cmp-row b { font-weight: 800; }
+
+  /* ---------- Perhitungan manual ---------- */
+  .mtbl { border-collapse: separate; border-spacing: 0; font-family: var(--font-mono); font-size: .85rem; min-width: 100%; }
+  .mtbl th { font-family: var(--font-body); font-size: .72rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); text-align: left; padding: 8px 14px; background: var(--surface-2); white-space: nowrap; }
+  .mtbl th:first-child { border-radius: 12px 0 0 12px; }
+  .mtbl th:last-child { border-radius: 0 12px 12px 0; }
+  .mtbl td { padding: 7px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .mtbl td:last-child { color: var(--acc); font-weight: 700; }
+  .mtbl tbody tr:last-child td { border-bottom: 0; }
+  .man-sub { font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; }
+  .man-head { color: var(--muted); font-size: .92rem; max-width: 66ch; }
+  .mstep { background: var(--surface-2); border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .mstep h3 { font-size: 1.05rem; color: var(--acc); }
+  .mstep p { font-size: .9rem; color: var(--muted); }
+  .mrow { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 2px 12px; align-items: baseline; }
+  .mrow .k { color: var(--muted); font-size: .8rem; font-weight: 700; }
+  .mrow code { font-size: .78rem; overflow-wrap: anywhere; word-break: break-all; }
+  .mblok { display: flex; flex-direction: column; gap: 2px; padding: 8px 0 2px; border-top: 1px dashed var(--line); }
+  @media (max-width: 520px) { .mrow { grid-template-columns: minmax(0, 1fr); } }
+  .btnrow { display: flex; flex-wrap: wrap; gap: 10px; }
+  .btn.alt { background: var(--acc-soft); color: var(--acc); }
+
+  /* ---------- Gerak ---------- */
+  .btn, .seg button, .step, .word, .cmp-item { transition: transform .18s ease, box-shadow .18s ease, background-color .2s ease, color .2s ease, border-color .2s ease; }
+  .strip .t { transition: background-color .2s ease, color .2s ease; }
+  @media (prefers-reduced-motion: reduce) { .blob, .goo-item, .goo-toggle i, .goo-cur, .goo-scrim { transition: none !important; } }
+  @media (prefers-reduced-motion: no-preference) {
+    .btn:hover { transform: translateY(-1px); }
+    .step:hover, .word:hover, .cmp-item:hover { transform: translateY(-3px); }
+    .btn:active, .seg button:active, .step:active { transform: scale(.95); }
+    .hero > div:first-child { animation: rise .6s ease both; }
+    .panel.enter > .card { animation: rise .5s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 80ms); }
+    .learn[open] > .body { animation: unfold .35s ease both; }
+    .flash { animation: flash .6s ease; }
+    .step[aria-pressed="true"] { animation: tilepop .3s ease; }
+    @keyframes rise { from { opacity: 0; transform: translateY(18px) scale(.985); } to { opacity: 1; transform: none; } }
+    @keyframes unfold { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+    @keyframes flash { 0% { background-color: var(--acc-soft); transform: scale(1.015); } 100% { transform: none; } }
+    @keyframes tilepop { 0% { transform: scale(.9); } 60% { transform: scale(1.06); } 100% { transform: scale(1); } }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="splash" id="splash" role="status" aria-label="Memuat simulasi">
+    <svg viewBox="0 0 64 72" aria-hidden="true">
+      <circle class="ring" cx="32" cy="48" r="26"/>
+      <g class="lockwrap">
+        <path class="shackle" d="M20 32 V22 a12 12 0 0 1 24 0 V32"/>
+        <rect class="body" x="8" y="32" width="48" height="36" rx="9"/>
+        <circle class="hole" cx="32" cy="46" r="4.5"/>
+        <rect class="hole" x="30" y="48" width="4" height="9" rx="2"/>
+      </g>
+    </svg>
+    <div class="txt"><span class="t1">Mengunci pesan…</span><span class="t2">Terbuka! Selamat belajar</span></div>
+    <div class="bar"><i></i></div>
+  </div>
+
+  <header class="hero">
+    <div>
+      <p class="kicker">Program edukasi kriptografi</p>
+      <h1>Simulasi Kriptografi</h1>
+      <p class="lead">Kenalan dengan dasar-dasar kriptografi sambil mencoba sendiri. Acak pesanmu dengan sandi klasik dan sandi modern, ikuti langkahnya satu per satu, lalu lihat apa yang bisa dibaca penyadap.</p>
+    </div>
+  </header>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <filter id="goo-f" x="-30%" y="-10%" width="160%" height="120%" color-interpolation-filters="sRGB">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="7" result="b"/>
+        <feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -9" result="g"/>
+        <feComposite in="SourceGraphic" in2="g" operator="atop"/>
+      </filter>
+    </defs>
+  </svg>
+
+  <nav class="goo" id="goo" data-cur="intro" aria-label="Menu bagian">
+    <div class="goo-blobs" aria-hidden="true">
+      <span class="blob" data-tab="intro" style="--n:5"></span>
+      <span class="blob" data-tab="caesar" style="--n:4"></span>
+      <span class="blob" data-tab="vigenere" style="--n:3"></span>
+      <span class="blob" data-tab="aes" style="--n:2"></span>
+      <span class="blob" data-tab="cmp" style="--n:1"></span>
+      <span class="blob main"></span>
+    </div>
+    <div class="goo-shadow"></div>
+    <span class="goo-cur" id="goo-cur">Mulai di sini</span>
+    <div role="tablist" aria-label="Pilih bagian">
+      <button class="goo-item" role="tab" id="tab-intro" aria-selected="true" aria-controls="panel-intro" data-tab="intro" data-label="Mulai di sini" style="--n:5"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span class="lbl">Mulai di sini</span></button>
+      <button class="goo-item" role="tab" id="tab-caesar" aria-selected="false" aria-controls="panel-caesar" data-tab="caesar" data-label="Caesar" style="--n:4"><svg viewBox="0 0 24 24"><path d="M5 20L12 4l7 16"/><path d="M8 14h8"/></svg><span class="lbl">Caesar</span></button>
+      <button class="goo-item" role="tab" id="tab-vigenere" aria-selected="false" aria-controls="panel-vigenere" data-tab="vigenere" data-label="Vigenère" style="--n:3"><svg viewBox="0 0 24 24"><path d="M4 5l8 15 8-15"/></svg><span class="lbl">Vigenère</span></button>
+      <button class="goo-item" role="tab" id="tab-aes" aria-selected="false" aria-controls="panel-aes" data-tab="aes" data-label="AES-GCM" style="--n:2"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg><span class="lbl">AES-GCM</span></button>
+      <button class="goo-item" role="tab" id="tab-cmp" aria-selected="false" aria-controls="panel-cmp" data-tab="cmp" data-label="Klasik vs modern" style="--n:1"><svg viewBox="0 0 24 24"><path d="M4 8h14l-3-3"/><path d="M20 16H6l3 3"/></svg><span class="lbl">Klasik vs modern</span></button>
+    </div>
+    <button class="goo-toggle" id="goo-toggle" type="button" aria-expanded="false" aria-label="Buka menu bagian"><i></i><i></i><i></i></button>
+  </nav>
+  <div class="goo-scrim" id="goo-scrim"></div>
+
+  <!-- ================= MULAI DI SINI ================= -->
+  <section class="panel" id="panel-intro" role="tabpanel" aria-labelledby="tab-intro">
+    <div class="card">
+      <span class="badge">Simulasi</span>
+      <h2>Kirim pesan rahasia</h2>
+      <p class="sub">Bayangkan kamu mengirim pesan lewat jalur yang bisa disadap. Pilih cara mengacak pesan, lalu lihat apa yang dilihat penyadap dan apa yang dibaca penerima.</p>
+
+      <div class="seg" role="radiogroup" aria-label="Cara mengacak pesan">
+        <button type="button" role="radio" aria-checked="true" data-method="caesar">Caesar</button>
+        <button type="button" role="radio" aria-checked="false" data-method="vigenere">Vigenère</button>
+        <button type="button" role="radio" aria-checked="false" data-method="aes">AES-GCM</button>
+        <button type="button" role="radio" aria-checked="false" data-method="combo">Kombinasi</button>
+      </div>
+      <p class="note" id="d-method-text"></p>
+
+      <div class="two">
+        <div class="stack">
+          <div class="field">
+            <label class="label" for="d-msg">Pesan</label>
+            <textarea id="d-msg" rows="3">Temui aku di perpustakaan jam 3</textarea>
+          </div>
+          <div class="field" data-for="caesar">
+            <label class="label" for="d-shift">Pergeseran</label>
+            <input type="number" id="d-shift" value="7" step="1">
+          </div>
+          <div class="field" data-for="vigenere combo">
+            <label class="label" for="d-vkey">Kunci Vigenère (huruf)</label>
+            <input type="text" id="d-vkey" value="Rahasia" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="field" data-for="aes combo">
+            <label class="label" for="d-pass">Kata sandi AES</label>
+            <input type="text" id="d-pass" value="kata-sandi-123" autocomplete="off" spellcheck="false">
+          </div>
+          <p class="error" id="d-err" role="alert"></p>
+        </div>
+        <div class="stack">
+          <label class="check"><input type="checkbox" id="d-wrong"> Penerima salah memasukkan kunci</label>
+          <div id="d-recv-keys" class="stack" hidden>
+            <p class="note">Ubah kunci penerima di bawah ini dan lihat apa yang terjadi.</p>
+            <div class="field" data-for="caesar">
+              <label class="label" for="r-shift">Pergeseran penerima</label>
+              <input type="number" id="r-shift" value="8" step="1">
+            </div>
+            <div class="field" data-for="vigenere combo">
+              <label class="label" for="r-vkey">Kunci Vigenère penerima</label>
+              <input type="text" id="r-vkey" value="Sahasia" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="field" data-for="aes combo">
+              <label class="label" for="r-pass">Kata sandi AES penerima</label>
+              <input type="text" id="r-pass" value="kata-sandi-123!" autocomplete="off" spellcheck="false">
+            </div>
+          </div>
+          <p class="note" id="d-busy" hidden>Memproses kunci AES, tunggu sebentar…</p>
+        </div>
+      </div>
+
+      <div class="flow">
+        <div class="who">
+          <header>
+            <span class="avatar"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg></span>
+            <div><div class="who-title">Pengirim</div><div class="who-sub">Menulis pesan asli</div></div>
+          </header>
+          <div class="bubble" id="d-s-msg"></div>
+          <div id="d-s-mid-wrap" hidden>
+            <div class="mini-label">Setelah lapisan Vigenère</div>
+            <div class="bubble cipher" id="d-s-mid"></div>
+          </div>
+        </div>
+        <div class="who">
+          <header>
+            <span class="avatar"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span>
+            <div><div class="who-title">Penyadap</div><div class="who-sub">Hanya melihat yang lewat di jalan</div></div>
+          </header>
+          <div class="bubble cipher" id="d-eve"></div>
+          <p class="note" id="d-eve-note"></p>
+        </div>
+        <div class="who">
+          <header>
+            <span class="avatar"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/></svg></span>
+            <div><div class="who-title">Penerima</div><div class="who-sub">Membuka dengan kunci miliknya</div></div>
+          </header>
+          <div id="d-r-mid-wrap" hidden>
+            <div class="mini-label">Setelah AES-GCM dibuka</div>
+            <div class="bubble cipher" id="d-r-mid"></div>
+          </div>
+          <div class="bubble" id="d-r-out"></div>
+          <span class="pill idle" id="d-r-status" role="status"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="badge">Istilah dasar</span>
+      <h2>Kata-kata yang akan sering muncul</h2>
+      <div class="words">
+        <div class="word"><h3>Plaintext</h3><p>Pesan asli sebelum diacak. Siapa pun bisa membacanya.</p></div>
+        <div class="word"><h3>Ciphertext</h3><p>Hasil setelah pesan diacak. Tampak seperti rangkaian huruf atau karakter acak.</p></div>
+        <div class="word"><h3>Enkripsi</h3><p>Proses mengubah plaintext menjadi ciphertext.</p></div>
+        <div class="word"><h3>Dekripsi</h3><p>Proses sebaliknya, mengembalikan ciphertext menjadi plaintext.</p></div>
+        <div class="word"><h3>Kunci</h3><p>Rahasia yang dipakai dalam proses itu. Pada Caesar berupa angka, pada Vigenère berupa kata, dan pada AES berupa 256 bit yang dibuat dari kata sandi.</p></div>
+        <div class="word"><h3>Algoritma (cipher)</h3><p>Aturan untuk mengacak pesan. Aturannya boleh diketahui semua orang, rahasianya ada di kunci.</p></div>
+        <div class="word"><h3>Kriptanalisis</h3><p>Usaha membongkar ciphertext tanpa mengetahui kunci. Orang yang melakukannya disebut kriptanalis, atau penyerang.</p></div>
+        <div class="word"><h3>Kriptografi simetris</h3><p>Kunci yang sama dipakai untuk enkripsi dan dekripsi. Ketiga algoritma di halaman ini termasuk simetris.</p></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="badge">Dasar teori</span>
+      <h2>Apa yang sebenarnya dijaga kriptografi?</h2>
+      <details class="learn" open>
+        <summary>Empat tujuan kriptografi</summary>
+        <div class="body">
+          <p>Menyembunyikan isi pesan hanya satu dari beberapa tujuan. Kriptografi umumnya dibahas lewat empat tujuan berikut.</p>
+          <dl class="kv">
+            <dt>Kerahasiaan</dt><dd>Hanya pihak yang berhak yang bisa membaca isi pesan.</dd>
+            <dt>Integritas</dt><dd>Pesan tidak diubah di tengah jalan. Kalau ada yang mengubah satu karakter saja, penerima bisa tahu.</dd>
+            <dt>Autentikasi</dt><dd>Penerima yakin pesan benar-benar berasal dari pihak yang memegang kunci.</dd>
+            <dt>Nirsangkal</dt><dd>Pengirim tidak bisa menyangkal pernah mengirim pesan itu. Ini biasanya memakai tanda tangan digital dengan kunci asimetris, yang tidak dibahas di halaman ini.</dd>
+          </dl>
+          <div class="tip">
+            <p><b>Bagaimana dengan tiga algoritma di sini?</b> Caesar dan Vigenère hanya mengejar kerahasiaan, dan itu pun lemah. AES-GCM menjaga kerahasiaan sekaligus integritas, karena setiap hasil enkripsi dilengkapi tag yang diperiksa saat dekripsi.</p>
+          </div>
+        </div>
+      </details>
+      <details class="learn" open>
+        <summary>Prinsip Kerckhoffs</summary>
+        <div class="body">
+          <p>Pada 1883 Auguste Kerckhoffs menulis bahwa sebuah sistem sandi harus tetap aman walaupun semua detailnya diketahui musuh, kecuali kuncinya. Artinya, keamanan bergantung pada kerahasiaan kunci, bukan pada kerahasiaan cara kerja algoritma.</p>
+          <p>Karena itulah halaman ini boleh memperlihatkan setiap langkah dan rumus. Algoritma yang dirahasiakan biasanya justru berbahaya, sebab tidak pernah diuji banyak ahli. AES menjadi standar setelah dibuka dan diuji secara terbuka bertahun-tahun.</p>
+        </div>
+      </details>
+      <details class="learn" open>
+        <summary>Sandi klasik dan sandi modern</summary>
+        <div class="body">
+          <p>Sandi klasik bekerja pada huruf dan bisa dihitung dengan pensil. Kekuatannya bergantung pada seberapa pintar polanya disamarkan, dan hampir semuanya bisa dipecahkan dengan analisis frekuensi huruf. Sandi modern bekerja pada bit, memakai matematika yang jauh lebih rumit, dan kekuatannya bergantung pada panjang kunci.</p>
+          <p>Di tab <b>Kombinasi</b> pada simulasi di atas, pesan diacak dengan Vigenère lebih dulu lalu dikunci dengan AES-GCM. Cara ini berguna untuk melihat dua lapisan bekerja bergantian. Dari sisi keamanan, lapisan klasik tidak menambah apa-apa karena AES-GCM sendiri sudah cukup kuat. Perbandingan lengkapnya ada di tab <b>Klasik vs modern</b>.</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ================= CAESAR ================= -->
+  <section class="panel" id="panel-caesar" role="tabpanel" aria-labelledby="tab-caesar" hidden>
+    <div class="card">
+      <span class="badge">Simulasi</span>
+      <h2>Caesar Cipher</h2>
+      <div class="two">
+        <div class="stack">
+          <div class="field">
+            <label class="label" for="c-msg">Pesan</label>
+            <textarea id="c-msg" rows="3">Risky</textarea>
+          </div>
+          <div class="field">
+            <label class="label" for="c-shift">Jumlah pergeseran</label>
+            <input type="number" id="c-shift" value="5" step="1">
+            <input type="range" id="c-range" min="0" max="25" value="5" aria-label="Geser dengan slider">
+          </div>
+          <p class="error" id="c-err" role="alert"></p>
+        </div>
+        <div class="stack">
+          <div class="stack">
+            <div class="row"><span class="label">Hasil enkripsi</span><button class="btn small" type="button" data-copy="c-enc">Salin</button></div>
+            <div class="out cipher" id="c-enc"></div>
+          </div>
+          <div class="stack">
+            <span class="label">Hasil dekripsi</span>
+            <div class="out" id="c-dec"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="badge">Alfabet sandi</span>
+      <h2>Dua baris huruf yang bergeser</h2>
+      <p class="sub">Baris atas adalah huruf asli, baris bawah adalah huruf yang menggantikannya. Huruf yang dipakai pada pesanmu diberi warna. Klik salah satu huruf di bagian langkah untuk menyorotnya di sini.</p>
+      <div class="scroll">
+        <div class="strip top" id="c-top"></div>
+        <div class="strip bottom" id="c-bottom"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="badge">Langkah per huruf</span>
+      <h2>Menghitung satu huruf</h2>
+      <p class="sub">Tiap kotak menunjukkan satu huruf: posisinya, ditambah pergeseran, lalu hasilnya. Kalau jumlahnya lebih dari 25 atau kurang dari 0, angka dikembalikan ke rentang 0 sampai 25 dengan mod 26. Itu sebabnya ada tanda panah pada beberapa kotak.</p>
+      <div class="steps" id="c-steps"></div>
+      <p class="note" id="c-more"></p>
+    </div>
+
+    <div class="card">
+      <span class="badge">Perhitungan manual</span>
+      <h2>Tabel enkripsi dan dekripsi</h2>
+      <p class="sub">Aturan: A = 0, B = 1, sampai Z = 25. Hasil yang kurang dari 0 atau lebih dari 25 dikembalikan ke rentang 0 sampai 25 dengan mod 26. Kunci k = <b id="c-man-k"></b>.</p>
+      <h3 class="man-sub">A. Enkripsi: C = (P + k) mod 26</h3>
+      <div id="c-man-enc"></div>
+      <h3 class="man-sub">B. Dekripsi: P = (C − k) mod 26</h3>
+      <div id="c-man-dec"></div>
+    </div>
+
+    <div class="card">
+      <span class="badge">Coba kunci lain</span>
+      <h2>Dekripsi dengan pergeseran yang berbeda</h2>
+      <p class="sub">Hasil enkripsi di atas dibuka memakai pergeseran lain. Lihat apa yang terjadi kalau angkanya salah.</p>
+      <div class="two">
+        <div class="stack">
+          <div class="field">
+            <label class="label" for="c-try">Pergeseran untuk dekripsi</label>
+            <input type="number" id="c-try" value="3" step="1">
+          </div>
+        </div>
+        <div class="stack">
+          <span class="label">Hasil dekripsi</span>
+          <div class="out" id="c-try-out"></div>
+          <span class="pill idle" id="c-try-status" role="status"></span>
+          <p class="note" id="c-try-note"></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="badge">Penjelasan lengkap</span>
+      <h2>Memahami Caesar Cipher</h2>
+      <div>
+        <details class="learn" open>
+          <summary>Apa itu Caesar Cipher?</summary>
+          <div class="body">
+            <p>Caesar Cipher adalah sandi substitusi paling sederhana. Setiap huruf pada pesan diganti dengan huruf lain yang jaraknya tetap di alfabet. Jarak itu adalah kuncinya.</p>
+            <p>Dengan pergeseran 3, A menjadi D, B menjadi E, dan seterusnya. Setelah Z, hitungan kembali ke A seperti jarum jam yang kembali ke angka satu setelah angka dua belas. Huruf besar dan kecil dipertahankan, sedangkan spasi, angka, dan tanda baca tidak berubah.</p>
+            <p>Karena satu kunci mengganti satu huruf dengan satu huruf pengganti yang sama di seluruh pesan, Caesar disebut sandi substitusi monoalfabetik.</p>
+          </div>
+        </details>
+        <details class="learn" open>
+          <summary>Cara kerja, langkah demi langkah</summary>
+          <div class="body">
+            <ol>
+              <li>Ubah setiap huruf menjadi angka: A = 0, B = 1, sampai Z = 25.</li>
+              <li>Tambahkan angka pergeseran <code>k</code> pada angka huruf itu.</li>
+              <li>Ambil sisa bagi 26 (mod 26) supaya hasilnya tetap berada di 0 sampai 25.</li>
+              <li>Ubah angka hasilnya kembali menjadi huruf.</li>
+              <li>Huruf yang bukan A sampai Z ditulis apa adanya.</li>
+            </ol>
+            <p>Dekripsi dilakukan dengan cara yang sama, tetapi pergeserannya dikurangkan.</p>
+          </div>
+        </details>
+        <details class="learn" open>
+          <summary>Contoh hitung lengkap</summary>
+          <div class="body">
+            <p>Pesan <b>Risky</b> dengan pergeseran 5.</p>
+            <div class="scroll">
+              <table class="worked">
+                <tr><th>Huruf asli</th><td>R</td><td>i</td><td>s</td><td>k</td><td>y</td></tr>
+                <tr><th>Posisi (P)</th><td>17</td><td>8</td><td>18</td><td>10</td><td>24</td></tr>
+                <tr><th>P + 5</th><td>22</td><td>13</td><td>23</td><td>15</td><td>29</td></tr>
+                <tr><th>mod 26</th><td>22</td><td>13</td><td>23</td><td>15</td><td>3</td></tr>
+                <tr class="res"><th>Huruf sandi</th><td>W</td><td>n</td><td>x</td><td>p</td><td>d</td></tr>
+              </table>
+            </div>
+            <p>Huruf terakhir menarik: y bernilai 24, ditambah 5 menjadi 29. Angka 29 melewati Z, jadi dikurangi 26 dan hasilnya 3, yaitu D. Hasil akhirnya <b>Wnxpd</b>.</p>
+            <p>Untuk dekripsi, <b>Wnxpd</b> dikurangi 5. Huruf d bernilai 3, dikurangi 5 menjadi −2. Nilai negatif diubah dengan mod 26 menjadi 24, yaitu y. Pesan kembali menjadi <b>Risky</b>.</p>
+          </div>
+        </details>
+        <details class="learn" open>
+          <summary>Rumus dan arti mod 26</summary>
+          <div class="body">
+            <div class="formula">Enkripsi : C = (P + k) mod 26
+Dekripsi : P = (C − k) mod 26</div>
+            <dl class="kv">
+              <dt>P</dt><dd>posisi huruf pesan asli, dari 0 sampai 25</dd>
+              <dt>C</dt><dd>posisi huruf hasil sandi</dd>
+              <dt>k</dt><dd>jumlah pergeseran, yaitu kuncinya</dd>
+              <dt>mod 26</dt><dd>sisa pembagian dengan 26. Contohnya 29 mod 26 = 3, dan −2 mod 26 = 24. Operasi ini membuat alfabet "melingkar".</dd>
+            </dl>
+            <p>Pergeseran 0 dan 26 tidak mengubah apa pun, karena menggeser satu putaran penuh membawa huruf kembali ke tempat semula. Jadi kunci yang berguna hanya 1 sampai 25.</p>
+          </div>
+        </details>
+        <details class="learn" open>
+          <summary>Seberapa kuat? Cara membongkarnya</summary>
+          <div class="body">
+            <p>Caesar sangat lemah, dengan dua alasan.</p>
+            <ul>
+              <li><b>Kunci terlalu sedikit.</b> Hanya ada 25 kemungkinan. Penyerang cukup mencoba semuanya (brute force) dan memilih hasil yang masuk akal. Seorang manusia bisa melakukannya dalam beberapa menit, komputer dalam sekejap.</li>
+              <li><b>Pola bahasa bocor.</b> Satu huruf selalu diganti satu huruf yang sama. Dalam bahasa Indonesia, huruf A paling sering muncul. Kalau huruf yang paling sering di ciphertext adalah W, penyerang bisa menebak bahwa W menggantikan A, lalu menghitung pergeserannya. Teknik ini disebut analisis frekuensi.</li>
+            </ul>
+            <p>Penyerang bahkan tidak perlu tahu algoritmanya dari awal. Jenis sandi yang dipakai biasanya bisa ditebak dari pola hasilnya.</p>
+          </div>
+        </details>
+        <details class="learn" open>
+          <summary>Sejarah dan pemakaian</summary>
+          <div class="body">
+            <p>Sejarawan Romawi Suetonius menulis bahwa Julius Caesar memakai pergeseran tiga huruf untuk pesan pribadi dan urusan militernya. Dari situ nama sandi ini berasal.</p>
+            <p>Saat ini Caesar tidak dipakai untuk mengamankan data. Varian pergeseran 13 yang disebut <b>ROT13</b> masih dipakai di forum untuk menyembunyikan spoiler atau jawaban teka-teki. Karena alfabet punya 26 huruf, ROT13 dua kali mengembalikan teks ke bentuk asalnya, jadi enkripsi dan dekripsinya identik. Caesar tetap berguna sebagai pintu masuk untuk memahami konsep kunci, substitusi, dan mod.</p>
+          </div>
+        </details>
+        <details class="learn" open>
+          <summary>Coba sendiri</summary>
+          <div class="body">
+            <div class="tip">
+              <b>Tiga percobaan</b>
+              <ul>
+                <li>Isi pesan <i>Hello</i> dengan pergeseran 3. Hasilnya harus <i>Khoor</i>.</li>
+                <li>Pakai pergeseran 13, lalu salin hasilnya sebagai pesan baru dengan pergeseran 13 lagi. Teksnya kembali seperti semula.</li>
+                <li>Pakai pergeseran 26 atau 0. Pesan tidak berubah sama sekali.</li>
+              </ul>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= VIGENERE ================= -->
+  <section class="panel" id="panel-vigenere" role="tabpanel" aria-labelledby="tab-vigenere" hidden>
+    <div class="card">
+      <span class="badge">Simulasi</span>
+      <h2>Vigenère Cipher</h2>
+      <div class="two">
+        <div class="stack">
+          <div class="field">
+            <label class="label" for="v-msg">Pesan</label>
+            <textarea id="v-msg" rows="3">Adit</textarea>
+          </div>
+          <div class="field">
+            <label class="label" for="v-key">Kunci (huruf A sampai Z)</label>
+            <input type="text" id="v-key" value="Kunci" autocomplete="off" spellcheck="false">
+          </div>
+          <p class="error" id="v-err" role="alert"></p>
+        </div>
+        <div class="stack">
+          <div class="stack">
+            <div class="row"><span class="label">Hasil enkripsi</span><button class="btn small" type="button" data-copy="v-enc">Salin</button></div>
+            <div class="out cipher" id="v-enc"></div>
+          </div>
+          <div class="stack">
+            <span class="label">Hasil dekripsi</span>
+            <div class="out" id="v-dec"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="badge">Langkah per huruf</span>
+      <h2>Setiap huruf punya pergeserannya sendiri</h2>
+      <p class="sub">Di atas tiap kotak ada huruf kunci yang sedang dipakai. Klik sebuah kotak untuk melihat posisinya di tabel Vigenère di bawah.</p>
+      <div class="steps" id="v-steps"></div>
+      <p class="note" id="v-more"></p>
+    </div>
+
+    <div class="card">
+      <span class="badge">Tabel Vigenère</span>
+      <h2>Baris kunci, kolom pesan</h2>
+      <p class="sub">Cari huruf kunci di sisi kiri dan huruf pesan di sisi atas. Huruf di titik temu keduanya adalah huruf sandi. Tabel ini disebut tabula recta.</p>
+      <div class="scroll"><table class="tabula" id="v-tabula" aria-label="Tabel Vigenère"></table></div>
+    </div>
+
+    <div class="card">
+      <span class="badge">Perhitungan manual</span>
+      <h2>Tabel enkripsi dan dekripsi</h2>
+      <p class="sub">Aturan: A = 0, B = 1, sampai Z = 25. Kunci diulang sepanjang pesan. Hanya huruf yang memakai huruf kunci, sedangkan spasi dan tanda baca dilewati. Kunci: <b id="v-man-key"></b>.</p>
+      <h3 class="man-sub">A. Enkripsi: C = (P + K) mod 26</h3>
+      <div id="v-man-enc"></div>
+      <h3 class="man-sub">B. Dekripsi: P = (C − K) mod 26</h3>
+      <div id="v-man-dec"></div>
+    </div>
+
+    <div class="card">
+      <span class="badge">Coba kunci lain</span>
+      <h2>Dekripsi dengan kunci yang berbeda</h2>
+      <p class="sub">Hasil enkripsi di atas dibuka memakai kunci lain. Lihat apa yang terjadi kalau kuncinya salah.</p>
+      <div class="two">
+        <div class="stack">
+          <div class="field">
+            <label class="label" for="v-try">Kunci untuk dekripsi</label>
+            <input type="text" id="v-try" value="Bunci" autocomplete="off" spellcheck="false">
+          </div>
+        </div>
+        <div class="stack">
+          <span class="label">Hasil dekripsi</span>
+          <div class="out" id="v-try-out"></div>
+          <span class="pill idle" id="v-try-status" role="status"></span>
+          <p class="note" id="v-try-note"></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="badge">Penjelasan lengkap</span>
+      <h2>Memahami Vigenère Cipher</h2>
+      <div>
+        <details class="learn" open>
+          <summary>Apa itu Vigenère Cipher?</summary>
+          <div class="body">
+            <p>Vigenère Cipher adalah pengembangan dari Caesar. Bedanya, pergeseran tidak sama untuk semua huruf. Kuncinya berupa sebuah kata yang diulang sepanjang pesan, dan setiap huruf kunci menentukan besar pergeseran huruf pesan di posisi itu: A berarti geser 0, B geser 1, sampai Z geser 25.</p>
+            <p>Dengan kata lain, Vigenère adalah beberapa Caesar yang bergantian. Kunci <b>KUNCI</b> memakai lima pergeseran berbeda secara bergiliran. Karena huruf yang sama bisa berubah menjadi huruf berbeda tergantung posisinya, sandi ini disebut substitusi polialfabetik.</p>
+          </div>
+        </details>
+        <details class="learn" open>
+          <summary>Cara kerja, langkah demi langkah</summary>
+          <div class="body">
+            <ol>
+              <li>Tulis kunci di bawah pesan dan ulangi sampai sepanjang pesan. Hanya huruf yang dihitung, jadi spasi dan tanda baca tidak menghabiskan huruf kunci.</li>
+              <li>Ubah huruf pesan dan huruf kunci menjadi angka (A = 0 sampai Z = 25).</li>
+              <li>Jumlahkan angka huruf pesan dengan angka huruf kunci.</li>
+              <li>Ambil mod 26, lalu ubah kembali menjadi huruf.</li>
+            </ol>
+            <p>Untuk dekripsi, angka huruf kunci dikurangkan dari angka huruf sandi.</p>
+          </div>
+        </details>
+        <details class="learn" open>
+          <summary>Contoh hitung lengkap</summary>
+          <div class="body">
+            <p>Pesan <b>Adit</b> dengan kunci <b>Kunci</b>. Kunci diubah ke huruf besar menjadi KUNCI, dan hanya empat huruf pertamanya yang terpakai.</p>
+            <div class="scroll">
+              <table class="worked">
+                <tr><th>Huruf pesan</th><td>A</td><td>d</td><td>i</td><td>t</td></tr>
+                <tr><th>Posisi pesan</th><td>0</td><td>3</td><td>8</td><td>19</td></tr>
+                <tr><th>Huruf kunci</th><td>K</td><td>U</td><td>N</td><td>C</td></tr>
+                <tr><th>Geser kunci</th><td>10</td><td>20</td><td>13</td><td>2</td></tr>
+                <tr><th>Jumlah</th><td>10</td><td>23</td><td>21</td><td>21</td></tr>
+                <tr class="res"><th>Huruf sandi</th><td>K</td><td>x</td><td>v</td><td>v</td></tr>
+              </table>
+            </div>
+            <p>Hasilnya <b>Kxvv</b>. Perhatikan bahwa huruf pada posisi 3 dan 4 sama-sama menjadi v padahal huruf aslinya berbeda (i dan t). Itu salah satu efek pergeseran yang berganti-ganti.</p>
+            <p>Contoh kedua dengan spasi dan kunci yang berulang: <b>SAMPAI JUMPA</b> dengan kunci <b>KUNCI</b> menjadi <b>CUZRIS DHOXK</b>. Huruf kunci berjalan K, U, N, C, I, lalu kembali ke K di huruf keenam. Spasi dilewati tanpa memakai huruf kunci.</p>
+          </div>
+        </details>
+        <details class="learn" open>
+          <summary>Rumus</summary>
+          <div class="body">
+            <div class="formula">Enkripsi : C(i) = (P(i) + K(i mod n)) mod 26
+Dekripsi : P(i) = (C(i) − K(i mod n)) mod 26</div>
+            <dl class="kv">
+              <dt>P(i)</dt><dd>posisi huruf pesan ke-i</dd>
+              <dt>K(j)</dt><dd>posisi huruf kunci ke-j</dd>
+              <dt>n</dt><dd>panjang kunci. Dengan "i mod n", kunci kembali ke huruf pertama setelah habis.</dd>
+              <dt>C(i)</dt><dd>posisi huruf sandi ke-i</dd>
+            </dl>
+          </div>
+        </details>
+        <details class="learn" open>
+          <summary>Kenapa lebih kuat daripada Caesar?</summary>
+          <div class="body">
+            <ul>
+              <li><b>Frekuensi huruf tersamar.</b> Huruf E yang sering muncul tidak selalu menjadi huruf yang sama, sehingga puncak frekuensi pada ciphertext menjadi lebih rata.</li>
+              <li><b>Ruang kunci jauh lebih besar.</b> Kunci sepanjang n huruf punya 26<sup>n</sup> kemungkinan. Kunci lima huruf sudah 11.881.376 kemungkinan, sedangkan Caesar hanya 25.</li>
+              <li><b>Kuncinya mudah diingat.</b> Cukup sebuah kata, tidak perlu daftar angka.</li>
+            </ul>
+          </div>
+        </details>
+        <details class="learn" open>
+          <summary>Cara membongkarnya</summary>
+          <div class="body">
+            <p>Selama berabad-abad Vigenère dijuluki <i>le chiffre indéchiffrable</i>, sandi yang tidak bisa dibongkar. Anggapan itu runtuh pada abad ke-19. Charles Babbage lebih dulu menemukan caranya secara pribadi, dan Friedrich Kasiski menerbitkannya pada 1863.</p>
+            <ol>
+              <li><b>Cari panjang kunci.</b> Kalau kata yang sama muncul beberapa kali dan kebetulan sejajar dengan bagian kunci yang sama, ciphertext-nya juga berulang. Jarak antar pengulangan itu kelipatan panjang kunci. Metode ini disebut pemeriksaan Kasiski. Tes index of coincidence dari William Friedman memberi cara statistik untuk hal yang sama.</li>
+              <li><b>Pecah menjadi Caesar.</b> Jika panjang kunci n sudah diketahui, huruf ke-1, ke-(n+1), ke-(2n+1), dan seterusnya dikumpulkan. Setiap kumpulan hanyalah Caesar biasa.</li>
+              <li><b>Analisis frekuensi.</b> Tiap kumpulan dipecahkan dengan analisis frekuensi, sehingga seluruh kunci terbongkar.</li>
+            </ol>
+            <p>Karena itu Vigenère lemah bila kuncinya pendek dan pesannya panjang. Semakin panjang pesan, semakin banyak pengulangan yang membocorkan panjang kunci.</p>
+          </div>
+        </details>
+        <details class="learn" open>
+          <summary>Sejarah dan variannya</summary>
+          <div class="body">
+            <p>Nama sandi ini diambil dari Blaise de Vigenère, diplomat Prancis abad ke-16. Cara dasarnya sebenarnya lebih dulu dijelaskan oleh Giovan Battista Bellaso pada 1553. Vigenère sendiri mengembangkan sandi yang disebut Autokey.</p>
+            <ul>
+              <li><b>Autokey</b> memakai kunci pendek di awal, lalu melanjutkan kunci dengan pesan asli itu sendiri. Pola berulangnya hilang sehingga metode Kasiski tidak langsung berhasil. Sandi ini termasuk materi kuliah Pertemuan 03.</li>
+              <li><b>One-time pad</b> memakai kunci acak yang sepanjang pesan dan hanya dipakai sekali. Claude Shannon membuktikan pada 1949 bahwa sandi ini aman secara sempurna. Kelemahannya ada di praktik: kunci sepanjang pesan harus dibagikan dengan aman dan tidak boleh dipakai ulang.</li>
+            </ul>
+          </div>
+        </details>
+        <details class="learn" open>
+          <summary>Coba sendiri</summary>
+          <div class="body">
+            <div class="tip">
+              <b>Tiga percobaan</b>
+              <ul>
+                <li>Pakai kunci satu huruf, yaitu <i>D</i>. Karena D bernilai 3, hasilnya sama dengan Caesar pergeseran 3. Satu huruf kunci membuat Vigenère berubah menjadi Caesar.</li>
+                <li>Pakai kunci <i>A</i>. Pergeserannya 0, jadi pesan tidak berubah.</li>
+                <li>Masukkan pesan berisi satu huruf berulang, misalnya <i>aaaaaaaaaa</i>, dengan kunci <i>Kunci</i>. Kamu akan melihat isi kunci muncul berulang pada hasilnya.</li>
+              </ul>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= AES ================= -->
+  <section class="panel" id="panel-aes" role="tabpanel" aria-labelledby="tab-aes" hidden>
+    <div class="card">
+      <span class="badge">Simulasi</span>
+      <h2>AES-GCM</h2>
+      <p class="sub">Alurnya sama dengan program Python pada tugas: kunci 256 bit diturunkan dari kata sandi, lalu pesan dienkripsi dan hasilnya ditulis dalam base64.</p>
+      <div class="two">
+        <div class="stack">
+          <div class="field">
+            <label class="label" for="a-msg">Pesan</label>
+            <textarea id="a-msg" rows="3">Pesan rahasia untuk tugas Kriptografi</textarea>
+          </div>
+          <div class="field">
+            <label class="label" for="a-pass">Kata sandi</label>
+            <input type="password" id="a-pass" value="kata-sandi-123" autocomplete="off">
+            <label class="check"><input type="checkbox" id="a-show"> Tampilkan kata sandi</label>
+          </div>
+          <button class="btn" id="a-enc-btn" type="button">Enkripsi</button>
+          <p class="error" id="a-err" role="alert"></p>
+        </div>
+        <div class="stack">
+          <div class="row"><span class="label">Hasil enkripsi (base64)</span><button class="btn small" type="button" data-copy="a-out">Salin</button></div>
+          <div class="out long cipher" id="a-out"></div>
+          <p class="status" id="a-time"></p>
+          <p class="note">Hasilnya berbeda setiap kali kamu menekan Enkripsi, walaupun pesan dan kata sandinya sama. Itu karena salt dan nonce dibuat acak.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="badge">Isi data</span>
+      <h2>Empat bagian dalam satu teks</h2>
+      <p class="sub">Teks base64 di atas tersusun dari empat bagian yang disambung berurutan. Penerima membaca bagian-bagian ini untuk membuka pesan.</p>
+      <div class="parts" id="a-parts"></div>
+    </div>
+
+    <div class="card">
+      <span class="badge">Perhitungan manual</span>
+      <h2>Menghitung ulang langkah GCM</h2>
+      <p class="man-head">Fungsi AES untuk satu blok (14 putaran) dipakai sebagai kotak hitam lewat Web Crypto. Semua langkah GCM di bawah ini dihitung ulang dengan kode di halaman ini, lalu dibandingkan dengan hasil enkripsi di atas.</p>
+      <div class="stack" id="a-manual"></div>
+    </div>
+
+    <div class="card">
+      <span class="badge">Dekripsi</span>
+      <h2>Buka kembali pesannya</h2>
+      <p class="sub">Salt dan nonce dibaca dari 28 byte pertama. Coba ubah kata sandi, atau tekan Ubah 1 byte untuk mensimulasikan penyadap yang mengubah data, lalu lihat bahwa dekripsi ditolak.</p>
+      <div class="two">
+        <div class="stack">
+          <div class="field">
+            <label class="label" for="a-dtext">Teks terenkripsi (base64)</label>
+            <textarea id="a-dtext" rows="4" spellcheck="false"></textarea>
+          </div>
+          <div class="field">
+            <label class="label" for="a-dpass">Kata sandi dekripsi</label>
+            <input type="text" id="a-dpass" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="btnrow">
+            <button class="btn" id="a-dec-btn" type="button">Dekripsi</button>
+            <button class="btn alt" id="a-tamper-btn" type="button">Ubah 1 byte</button>
+            <button class="btn alt" id="a-reset-btn" type="button">Kembalikan data asli</button>
+          </div>
+        </div>
+        <div class="stack">
+          <span class="label">Hasil dekripsi</span>
+          <div class="out" id="a-dec"></div>
+          <p class="status" id="a-dstatus" role="status"></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="badge">Penjelasan lengkap</span>
+      <h2>Memahami AES-GCM</h2>
+      <div>
+        <details class="learn" open>
+          <summary>Apa itu AES dan apa itu GCM?</summary>
+          <div class="body">
+            <p><b>AES</b> (Advanced Encryption Standard) adalah sandi blok simetris yang menjadi standar enkripsi dunia. Algoritmanya bernama Rijndael, dirancang oleh Joan Daemen dan Vincent Rijmen, dan dipilih oleh lembaga standar Amerika (NIST) pada 2001 untuk menggantikan DES yang sudah terlalu mudah dibobol.</p>
+            <p>AES mengolah data dalam blok 128 bit (16 byte) dengan kunci 128, 192, atau 256 bit. Simulasi ini memakai kunci 256 bit.</p>
+            <p><b>GCM</b> (Galois/Counter Mode) adalah cara memakai AES untuk pesan yang panjangnya berapa pun. GCM mengenkripsi pesan, lalu menambahkan tag autentikasi. Dekripsi hanya berhasil kalau kunci benar dan data tidak berubah sedikit pun. Jenis sandi seperti ini disebut AEAD (Authenticated Encryption with Associated Data).</p>
+          </div>
+        </details>
+        <details class="learn" open>
+          <summary>Alur lengkap enkripsi pada program ini</summary>
+          <div class="body">
+            <ol>
+              <li><b>Buat salt.</b> 16 byte acak dibuat setiap kali enkripsi.</li>
+              <li><b>Buat nonce.</b> 12 byte acak, juga baru setiap kali.</li>
+              <li><b>Turunkan kunci.</b> Kata sandi, salt, dan 600.000 putaran HMAC-SHA256 diproses oleh PBKDF2 menjadi kunci 256 bit.</li>
+              <li><b>Enkripsi.</b> AES-GCM mengubah pesan menjadi ciphertext sepanjang pesan, ditambah tag 16 byte.</li>
+              <li><b>Gabungkan.</b> Salt, nonce, ciphertext, dan tag disambung, lalu ditulis sebagai base64 supaya aman disalin sebagai teks.</li>
+            </ol>
+            <p>Dekripsi menjalankan alur ini terbalik: baca salt dan nonce, turunkan kunci dari kata sandi, lalu periksa tag sebelum mengeluarkan pesan.</p>
+          </div>
+        </details>
+        <details class="learn" open>
+          <summary>Dari kata sandi menjadi kunci: PBKDF2</summary>
+          <div class="body">
+            <p>Kata sandi buatan manusia pendek dan mudah ditebak, sedangkan AES-256 membutuhkan kunci 256 bit yang acak. PBKDF2 menjembatani keduanya.</p>
+            <dl class="kv">
+              <dt>Salt</dt><dd>Data acak yang digabung dengan kata sandi. Dua orang yang memakai kata sandi sama tetap mendapat kunci berbeda, sehingga penyerang tidak bisa memakai tabel kunci yang sudah dihitung sebelumnya. Salt tidak rahasia dan disimpan bersama ciphertext.</dd>
+              <dt>Iterasi</dt><dd>Hash diulang 600.000 kali. Bagi pengguna sah cukup menunggu sepersekian detik, tetapi bagi penyerang yang menebak jutaan kata sandi, ongkosnya melonjak.</dd>
+              <dt>SHA-256</dt><dd>Fungsi hash yang dipakai di dalam putaran. Hash mengubah data apa pun menjadi 256 bit yang tampak acak dan tidak bisa dibalik.</dd>
+            </dl>
+          </div>
+        </details>
+        <details class="learn" open>
+          <summary>Di dalam AES: apa yang terjadi pada satu blok?</summary>
+          <div class="body">
+            <p>Satu blok 16 byte disusun sebagai matriks 4 × 4. Matriks itu diproses beberapa putaran (10, 12, atau 14 putaran untuk kunci 128, 192, atau 256 bit). Setiap putaran melakukan empat hal.</p>
+            <dl class="kv">
+              <dt>SubBytes</dt><dd>Setiap byte diganti dengan byte lain menurut tabel tetap bernama S-box. Ini menghilangkan hubungan sederhana antara masukan dan keluaran.</dd>
+              <dt>ShiftRows</dt><dd>Baris-baris matriks digeser ke samping dengan jarak berbeda.</dd>
+              <dt>MixColumns</dt><dd>Empat byte di setiap kolom dicampur dengan operasi matematika, sehingga satu byte memengaruhi byte-byte lain.</dd>
+              <dt>AddRoundKey</dt><dd>Matriks digabung (XOR) dengan kunci putaran yang diturunkan dari kunci utama. Putaran terakhir tidak memakai MixColumns.</dd>
+            </dl>
+            <p>Dua sifat inilah yang membuat AES kuat. <b>Confusion</b> berarti hubungan antara kunci dan ciphertext dibuat serumit mungkin. <b>Diffusion</b> berarti mengubah satu bit pesan mengubah sekitar separuh bit ciphertext. Dua istilah ini diperkenalkan Claude Shannon.</p>
+          </div>
+        </details>
+        <details class="learn" open>
+          <summary>Mode GCM dan tag autentikasi</summary>
+          <div class="body">
+            <p>AES sendirian hanya bisa mengacak satu blok 16 byte. Untuk pesan yang lebih panjang dibutuhkan sebuah <i>mode operasi</i>. Mode ECB, yang mengacak tiap blok secara terpisah, membuat blok yang sama menghasilkan ciphertext yang sama sehingga pola gambar atau teks masih terlihat. GCM menghindari masalah itu.</p>
+            <ul>
+              <li><b>Bagian Counter.</b> Nonce digabung dengan penghitung yang naik satu demi satu, lalu setiap nilainya dienkripsi dengan AES untuk menghasilkan aliran kunci. Aliran itu di-XOR dengan pesan. Karena itu ciphertext selalu sama panjang dengan pesan.</li>
+              <li><b>Bagian Galois.</b> GHASH menghitung tag dari seluruh ciphertext dengan perkalian pada medan Galois GF(2<sup>128</sup>). Tag berukuran 16 byte.</li>
+              <li><b>Saat dekripsi.</b> Tag dihitung ulang dan dibandingkan lebih dulu. Kalau tidak cocok, tidak ada teks yang dikeluarkan sama sekali.</li>
+            </ul>
+            <div class="tip">
+              <p><b>Coba ini:</b> setelah enkripsi, ubah satu huruf di kolom teks terenkripsi pada bagian Dekripsi. Dekripsi akan ditolak, walaupun kata sandinya benar. Pada sandi klasik, mengubah satu huruf hanya merusak satu huruf pada hasil.</p>
+            </div>
+          </div>
+        </details>
+        <details class="learn" open>
+          <summary>Aturan penting: jangan pakai ulang nonce</summary>
+          <div class="body">
+            <p>Pada GCM, pasangan kunci dan nonce tidak boleh dipakai dua kali. Kalau nonce dipakai ulang dengan kunci yang sama, dua ciphertext bisa di-XOR untuk membocorkan hubungan antar pesan asli, dan kunci autentikasi pun bisa terancam.</p>
+            <p>Program ini aman dari masalah itu karena salt acak membuat kunci berbeda setiap kali, dan nonce juga dibuat acak.</p>
+          </div>
+        </details>
+        <details class="learn" open>
+          <summary>Ukuran data yang dihasilkan</summary>
+          <div class="body">
+            <div class="formula">Total byte = 16 (salt) + 12 (nonce) + n (ciphertext) + 16 (tag)
+          = 44 + n          dengan n = jumlah byte pesan</div>
+            <p>Base64 menuliskan setiap 3 byte sebagai 4 karakter, jadi teks akhir sekitar sepertiga lebih panjang dari data aslinya. Pesan satu byte pun menghasilkan 45 byte, dan inilah harga dari keamanan yang ditambahkan.</p>
+            <p>Karakter non-ASCII seperti huruf beraksen atau emoji memakai lebih dari satu byte dalam UTF-8, sehingga n bisa lebih besar daripada jumlah karakter.</p>
+          </div>
+        </details>
+        <details class="learn" open>
+          <summary>Seberapa kuat dan dipakai di mana?</summary>
+          <div class="body">
+            <p>Kunci 256 bit punya 2<sup>256</sup> kemungkinan, sekitar 1,2 × 10<sup>77</sup>. Menebak semuanya tidak mungkin dilakukan dengan komputer mana pun. Sampai sekarang belum ada serangan praktis terhadap AES itu sendiri.</p>
+            <p>Mata rantai yang paling lemah adalah kata sandi. Kata sandi seperti <i>123456</i> bisa ditebak dalam hitungan detik walaupun enkripsinya AES-256. Karena itu pakai kata sandi yang panjang dan unik.</p>
+            <p>AES-GCM dipakai pada koneksi HTTPS (TLS), VPN, SSH, enkripsi file dan penyimpanan, serta banyak aplikasi pesan.</p>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= PERBANDINGAN ================= -->
+  <section class="panel" id="panel-cmp" role="tabpanel" aria-labelledby="tab-cmp" hidden>
+    <div class="card">
+      <span class="badge">Perbandingan</span>
+      <h2>Klasik dan modern, sisi demi sisi</h2>
+      <p class="sub">Setiap kartu membandingkan satu aspek pada tiga algoritma yang sudah kamu coba.</p>
+      <div class="cmp-grid" id="cmp-grid"></div>
+    </div>
+
+    <div class="card">
+      <span class="badge">Kesimpulan</span>
+      <h2>Apa yang bisa dipelajari dari ketiganya?</h2>
+      <div>
+        <details class="learn" open>
+          <summary>Dari Caesar ke Vigenère ke AES</summary>
+          <div class="body">
+            <p>Ketiganya bisa dibaca sebagai satu cerita. Caesar memakai satu pergeseran, jadi pola bahasa bocor dan kuncinya hanya 25. Vigenère memakai banyak pergeseran bergantian, sehingga pola tersamar dan kuncinya jauh lebih banyak, tetapi pengulangan kunci masih bisa dibaca. AES menghilangkan pola itu sepenuhnya lewat putaran substitusi dan permutasi pada tingkat bit, lalu GCM menambahkan jaminan bahwa pesan tidak diubah.</p>
+          </div>
+        </details>
+        <details class="learn" open>
+          <summary>Kenapa tidak menumpuk sandi klasik di atas AES?</summary>
+          <div class="body">
+            <p>Pada simulasi pengiriman di tab pertama, pilihan Kombinasi memperlihatkan dua lapisan yang bekerja bergantian. Secara keamanan, lapisan Vigenère tidak menambah apa-apa. Kekuatan hasil akhirnya ditentukan oleh AES-GCM dan kata sandinya, sedangkan lapisan klasik hanya menambah langkah.</p>
+            <p>Ada pula pesan yang lebih umum di balik ini: jangan membuat algoritma sendiri. Algoritma yang terlihat rumit belum tentu kuat. Algoritma yang sudah diuji banyak ahli bertahun-tahun, seperti AES, jauh lebih bisa dipercaya.</p>
+          </div>
+        </details>
+        <details class="learn" open>
+          <summary>Kapan memakai yang mana?</summary>
+          <div class="body">
+            <ul>
+              <li><b>Untuk belajar dan teka-teki:</b> Caesar dan Vigenère. Keduanya mudah dihitung dan dijelaskan.</li>
+              <li><b>Untuk melindungi data sungguhan:</b> AES-GCM dengan kata sandi yang kuat, atau lebih baik lagi kunci acak yang disimpan dengan aman.</li>
+            </ul>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+/* ===== CIPHER-CORE-START ===== */
+const mod = (n, m) => ((n % m) + m) % m;
+const isLetter = ch => /^[A-Za-z]$/.test(ch);
+const cleanKey = key => key.toUpperCase().replace(/[^A-Z]/g, '');
+
+function caesar(text, k) {
+  let out = '';
+  const steps = [];
+  for (const ch of text) {
+    if (isLetter(ch)) {
+      const base = ch <= 'Z' ? 65 : 97;
+      const p = ch.charCodeAt(0) - base;
+      const sum = p + k;
+      const r = mod(sum, 26);
+      const o = String.fromCharCode(r + base);
+      out += o;
+      steps.push({ ch, p, sum, r, o });
+    } else {
+      out += ch;
+    }
+  }
+  return { out, steps };
+}
+
+function vigenere(text, key, sign) {
+  const K = cleanKey(key);
+  let out = '';
+  let pos = 0;
+  const steps = [];
+  for (const ch of text) {
+    if (isLetter(ch)) {
+      const kc = K[pos % K.length];
+      const shift = kc.charCodeAt(0) - 65;
+      const base = ch <= 'Z' ? 65 : 97;
+      const p = ch.charCodeAt(0) - base;
+      const sum = p + sign * shift;
+      const r = mod(sum, 26);
+      const o = String.fromCharCode(r + base);
+      out += o;
+      steps.push({ ch, p, kc, shift, sum, r, o });
+      pos++;
+    } else {
+      out += ch;
+    }
+  }
+  return { out, steps };
+}
+/* ===== CIPHER-CORE-END ===== */
+
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const bad = msg => Object.assign(new Error(msg), { userMessage: msg });
+const MAX_STEPS = 36;
+const A = i => String.fromCharCode(65 + i);
+
+/* ---------- Gerak kecil ---------- */
+function flash(el) {
+  el.classList.remove('flash');
+  void el.offsetWidth;
+  el.classList.add('flash');
+}
+function enterPanel(panel) {
+  panel.classList.remove('enter');
+  Array.from(panel.children).forEach((c, i) => c.style.setProperty('--i', i));
+  void panel.offsetWidth;
+  panel.classList.add('enter');
+}
+
+/* ---------- Layar pembuka ---------- */
+(function () {
+  const sp = $('splash');
+  const done = () => { sp.classList.add('gone'); };
+  sp.addEventListener('click', done);
+  sp.addEventListener('animationend', e => { if (e.animationName === 'splash-out') done(); });
+  setTimeout(done, 3500);
+})();
+
+/* ---------- Tab + menu gooey ---------- */
+const goo = $('goo'), gooBtn = $('goo-toggle'), gooScrim = $('goo-scrim');
+function setGoo(open) {
+  goo.classList.toggle('open', open);
+  gooScrim.classList.toggle('on', open);
+  gooBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  gooBtn.setAttribute('aria-label', open ? 'Tutup menu bagian' : 'Buka menu bagian');
+}
+gooBtn.addEventListener('click', () => setGoo(!goo.classList.contains('open')));
+gooScrim.addEventListener('click', () => setGoo(false));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && goo.classList.contains('open')) { setGoo(false); gooBtn.focus(); } });
+document.querySelectorAll('[data-tab].goo-item').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-tab].goo-item').forEach(b => {
+      const on = b === btn;
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      $('panel-' + b.dataset.tab).hidden = !on;
+    });
+    goo.dataset.cur = btn.dataset.tab;
+    $('goo-cur').textContent = btn.dataset.label;
+    enterPanel($('panel-' + btn.dataset.tab));
+    setGoo(false);
+    window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  });
+});
+
+/* ---------- Tombol salin ---------- */
+document.querySelectorAll('[data-copy]').forEach(btn => {
+  btn.addEventListener('click', async () => {
+    const el = $(btn.dataset.copy);
+    try {
+      await navigator.clipboard.writeText(el.textContent);
+      btn.textContent = 'Tersalin';
+    } catch (e) {
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(r);
+      btn.textContent = 'Terpilih, tekan salin';
+    }
+    setTimeout(() => { btn.textContent = 'Salin'; }, 1800);
+  });
+});
+
+/* ---------- Kotak langkah ---------- */
+function stepsHTML(steps, kind, k) {
+  return steps.slice(0, MAX_STEPS).map((s, i) => {
+    const eq = s.sum === s.r ? `= ${s.r}` : `= ${s.sum} → ${s.r}`;
+    const math = kind === 'caesar'
+      ? `${s.p} ${k < 0 ? '−' : '+'} ${Math.abs(k)}`
+      : `${s.p} + ${s.shift}`;
+    const key = kind === 'vig' ? `<span class="st-key">${s.kc} (${s.shift})</span>` : '';
+    return `<button type="button" class="step" data-i="${i}" aria-pressed="false" aria-label="Huruf ${esc(s.ch)} menjadi ${esc(s.o)}">` +
+      `<span class="st-in">${esc(s.ch)}</span>${key}<span class="st-math">${math}</span><span class="st-eq">${eq}</span>` +
+      `<span class="st-arrow">↓</span><span class="st-out">${esc(s.o)}</span></button>`;
+  }).join('');
+}
+function markSteps(container, sel) {
+  container.querySelectorAll('.step').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.i === sel)));
+}
+
+/* ---------- Perhitungan manual (klasik) ---------- */
+const MAX_MANUAL = 60;
+const setPillEl = (el, cls, text) => { el.className = 'pill ' + cls; el.textContent = text; };
+function tabelHTML(judul, baris) {
+  if (!baris.length) return '<p class="note">Belum ada huruf pada pesan.</p>';
+  const th = judul.map(j => `<th>${esc(j)}</th>`).join('');
+  const tr = baris.slice(0, MAX_MANUAL).map(r => `<tr>${r.map(c => `<td>${esc(String(c))}</td>`).join('')}</tr>`).join('');
+  const more = baris.length > MAX_MANUAL ? `<p class="note">Menampilkan ${MAX_MANUAL} huruf pertama dari ${baris.length}.</p>` : '';
+  return `<div class="scroll"><table class="mtbl"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div>${more}`;
+}
+const opText = (p, geser, sum) => `${p} ${geser >= 0 ? '+' : '−'} ${Math.abs(geser)} = ${sum}`;
+let cLast = null, vLast = null;
+
+function renderManualCaesar(msg, k, encOut) {
+  const enc = caesar(msg, k).steps;
+  const dec = caesar(encOut, -k).steps;
+  $('c-man-k').textContent = k;
+  $('c-man-enc').innerHTML = tabelHTML(['Huruf', 'P', 'P + k', 'mod 26', 'Sandi'], enc.map(s => [s.ch, s.p, opText(s.p, k, s.sum), s.r, s.o]));
+  $('c-man-dec').innerHTML = tabelHTML(['Huruf', 'C', 'C − k', 'mod 26', 'Asli'], dec.map(s => [s.ch, s.p, opText(s.p, -k, s.sum), s.r, s.o]));
+}
+function renderTryCaesar() {
+  const raw = $('c-try').value.trim();
+  const out = $('c-try-out'), st = $('c-try-status'), note = $('c-try-note');
+  note.textContent = '';
+  if (!cLast || raw === '' || !Number.isInteger(Number(raw))) {
+    out.textContent = '';
+    setPillEl(st, 'idle', 'Masukkan pergeseran berupa bilangan bulat.');
+    return;
+  }
+  const k2 = Number(raw);
+  const res = caesar(cLast.enc, -k2).out;
+  out.textContent = res;
+  if (res === cLast.msg) {
+    setPillEl(st, 'ok', 'BENAR. Pesan kembali seperti semula.');
+    if (k2 !== cLast.k) note.textContent = 'Angkanya berbeda tetapi setara, karena selisihnya kelipatan 26 (satu putaran penuh alfabet).';
+  } else {
+    setPillEl(st, 'bad', 'SALAH. Teks tetap keluar, tetapi tidak bermakna.');
+  }
+  flash(out);
+}
+$('c-try').addEventListener('input', renderTryCaesar);
+
+function renderManualVig(msg, key, encOut) {
+  const enc = vigenere(msg, key, +1).steps;
+  const dec = vigenere(encOut, key, -1).steps;
+  const K = cleanKey(key);
+  $('v-man-key').textContent = K + ' = [' + Array.from(K, c => c.charCodeAt(0) - 65).join(', ') + ']';
+  $('v-man-enc').innerHTML = tabelHTML(['Huruf', 'P', 'Kunci', 'K', 'P + K', 'mod 26', 'Sandi'],
+    enc.map(s => [s.ch, s.p, s.kc, s.shift, `${s.p} + ${s.shift} = ${s.sum}`, s.r, s.o]));
+  $('v-man-dec').innerHTML = tabelHTML(['Huruf', 'C', 'Kunci', 'K', 'C − K', 'mod 26', 'Asli'],
+    dec.map(s => [s.ch, s.p, s.kc, s.shift, `${s.p} − ${s.shift} = ${s.sum}`, s.r, s.o]));
+}
+function renderTryVig() {
+  const key2 = $('v-try').value;
+  const out = $('v-try-out'), st = $('v-try-status'), note = $('v-try-note');
+  note.textContent = '';
+  if (!vLast || !/[A-Za-z]/.test(key2)) {
+    out.textContent = '';
+    setPillEl(st, 'idle', 'Kunci harus berisi minimal satu huruf A sampai Z.');
+    return;
+  }
+  const res = vigenere(vLast.enc, key2, -1).out;
+  out.textContent = res;
+  if (res === vLast.msg) {
+    setPillEl(st, 'ok', 'BENAR. Pesan kembali seperti semula.');
+    if (cleanKey(key2) !== cleanKey(vLast.key)) note.textContent = 'Kuncinya berbeda, tetapi huruf kunci yang berbeda belum terpakai karena pesan lebih pendek dari kunci.';
+  } else {
+    setPillEl(st, 'bad', 'SALAH. Teks tetap keluar, tetapi tidak bermakna.');
+  }
+  flash(out);
+}
+$('v-try').addEventListener('input', renderTryVig);
+
+/* ---------- Caesar ---------- */
+let cSel = 0, cSteps = [];
+function highlightCaesar() {
+  markSteps($('c-steps'), cSel);
+  const p = cSteps[cSel] ? cSteps[cSel].p : -1;
+  document.querySelectorAll('#c-top .t, #c-bottom .t').forEach(t => t.classList.toggle('sel', +t.dataset.i === p));
+}
+function renderCaesar() {
+  const msg = $('c-msg').value;
+  const raw = $('c-shift').value.trim();
+  const err = $('c-err');
+  if (raw === '' || !Number.isInteger(Number(raw))) {
+    err.textContent = 'Masukkan pergeseran berupa bilangan bulat, misalnya 5 atau -3.';
+    return;
+  }
+  err.textContent = '';
+  const k = Number(raw);
+  $('c-range').value = mod(k, 26);
+  const enc = caesar(msg, k);
+  const dec = caesar(enc.out, -k);
+  $('c-enc').textContent = enc.out;
+  $('c-dec').textContent = dec.out;
+  flash($('c-enc'));
+  cSteps = enc.steps;
+  if (cSel >= cSteps.length) cSel = 0;
+
+  const used = new Set(msg.toUpperCase().replace(/[^A-Z]/g, ''));
+  let top = '', bottom = '';
+  for (let i = 0; i < 26; i++) {
+    top += `<div class="t${used.has(A(i)) ? ' on' : ''}" data-i="${i}">${A(i)}<i>${i}</i></div>`;
+    bottom += `<div class="t" data-i="${i}">${A(mod(i + k, 26))}</div>`;
+  }
+  $('c-top').innerHTML = top;
+  $('c-bottom').innerHTML = bottom;
+
+  $('c-steps').innerHTML = cSteps.length ? stepsHTML(cSteps, 'caesar', k) : '<p class="note">Belum ada huruf pada pesan.</p>';
+  $('c-more').textContent = cSteps.length > MAX_STEPS ? `Menampilkan ${MAX_STEPS} huruf pertama dari ${cSteps.length}.` : '';
+  highlightCaesar();
+  cLast = { msg, k, enc: enc.out };
+  renderManualCaesar(msg, k, enc.out);
+  renderTryCaesar();
+}
+$('c-msg').addEventListener('input', renderCaesar);
+$('c-shift').addEventListener('input', renderCaesar);
+$('c-range').addEventListener('input', () => { $('c-shift').value = $('c-range').value; renderCaesar(); });
+$('c-steps').addEventListener('click', e => {
+  const b = e.target.closest('.step');
+  if (!b) return;
+  cSel = +b.dataset.i;
+  highlightCaesar();
+});
+
+/* ---------- Vigenère ---------- */
+let vSel = 0, vSteps = [];
+const tabula = $('v-tabula');
+(function buildTabula() {
+  let h = '<thead><tr><th></th>';
+  for (let c = 0; c < 26; c++) h += `<th>${A(c)}</th>`;
+  h += '</tr></thead><tbody>';
+  for (let r = 0; r < 26; r++) {
+    h += `<tr><th>${A(r)}</th>`;
+    for (let c = 0; c < 26; c++) h += `<td>${A((r + c) % 26)}</td>`;
+    h += '</tr>';
+  }
+  tabula.innerHTML = h + '</tbody>';
+})();
+function highlightVig() {
+  markSteps($('v-steps'), vSel);
+  tabula.querySelectorAll('.hl, .hit').forEach(el => el.classList.remove('hl', 'hit'));
+  const s = vSteps[vSel];
+  if (!s) return;
+  const r = s.shift, c = s.p;
+  const rows = tabula.tBodies[0].rows;
+  rows[r].cells[0].classList.add('hl');
+  tabula.tHead.rows[0].cells[c + 1].classList.add('hl');
+  for (let i = 0; i < 26; i++) {
+    if (i <= r) rows[i].cells[c + 1].classList.add('hl');
+  }
+  for (let j = 0; j <= c; j++) rows[r].cells[j + 1].classList.add('hl');
+  rows[r].cells[c + 1].classList.add('hit');
+}
+function renderVigenere() {
+  const msg = $('v-msg').value;
+  const key = $('v-key').value;
+  const err = $('v-err');
+  if (!/[A-Za-z]/.test(key)) {
+    err.textContent = 'Kunci harus berisi minimal satu huruf A sampai Z.';
+    return;
+  }
+  err.textContent = /[^A-Za-z]/.test(key) ? 'Karakter selain huruf pada kunci diabaikan.' : '';
+  const enc = vigenere(msg, key, +1);
+  const dec = vigenere(enc.out, key, -1);
+  $('v-enc').textContent = enc.out;
+  $('v-dec').textContent = dec.out;
+  flash($('v-enc'));
+  vSteps = enc.steps;
+  if (vSel >= vSteps.length) vSel = 0;
+  $('v-steps').innerHTML = vSteps.length ? stepsHTML(vSteps, 'vig', 0) : '<p class="note">Belum ada huruf pada pesan.</p>';
+  $('v-more').textContent = vSteps.length > MAX_STEPS ? `Menampilkan ${MAX_STEPS} huruf pertama dari ${vSteps.length}.` : '';
+  highlightVig();
+  vLast = { msg, key, enc: enc.out };
+  renderManualVig(msg, key, enc.out);
+  renderTryVig();
+}
+$('v-msg').addEventListener('input', renderVigenere);
+$('v-key').addEventListener('input', renderVigenere);
+$('v-steps').addEventListener('click', e => {
+  const b = e.target.closest('.step');
+  if (!b) return;
+  vSel = +b.dataset.i;
+  highlightVig();
+});
+
+/* ---------- AES-GCM ---------- */
+const hex = u8 => Array.from(u8, b => b.toString(16).padStart(2, '0')).join(' ');
+const toB64 = u8 => { let s = ''; for (const b of u8) s += String.fromCharCode(b); return btoa(s); };
+const fromB64 = str => Uint8Array.from(atob(str.replace(/\s+/g, '')), c => c.charCodeAt(0));
+const hasCrypto = !!(window.crypto && crypto.subtle);
+
+async function deriveKey(pass, salt) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-256' },
+    base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']
+  );
+}
+async function aesEncrypt(text, pass) {
+  if (!hasCrypto) throw bad('Browser ini tidak mendukung Web Crypto, jadi AES-GCM tidak bisa dijalankan. Buka lewat Chrome atau Firefox terbaru.');
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const nonce = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveKey(pass, salt);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, key, new TextEncoder().encode(text)));
+  const all = new Uint8Array(28 + ct.length);
+  all.set(salt, 0); all.set(nonce, 16); all.set(ct, 28);
+  return { salt, nonce, ct, all, b64: toB64(all) };
+}
+async function aesDecrypt(b64, pass) {
+  if (!hasCrypto) throw bad('Browser ini tidak mendukung Web Crypto, jadi AES-GCM tidak bisa dijalankan.');
+  let data;
+  try { data = fromB64(b64); } catch (e) { throw bad('Teks bukan base64 yang valid.'); }
+  if (data.length < 44) throw bad('Data terlalu pendek untuk memuat salt, nonce, dan tag.');
+  const key = await deriveKey(pass, data.slice(0, 16));
+  try {
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(16, 28) }, key, data.slice(28));
+    return new TextDecoder().decode(plain);
+  } catch (e) {
+    throw bad('Tag autentikasi tidak cocok. Kata sandi salah atau data berubah, jadi tidak ada teks yang dikeluarkan.');
+  }
+}
+
+function renderParts(r) {
+  const body = r.ct.slice(0, r.ct.length - 16);
+  const tag = r.ct.slice(r.ct.length - 16);
+  const part = (cls, name, size, bytes) =>
+    `<div class="part"><div class="meta"><span class="swatch ${cls}"></span><span class="label">${name}</span><span class="label">${size}</span></div><code>${bytes.length ? hex(bytes) : '(kosong)'}</code></div>`;
+  $('a-parts').innerHTML =
+    part('s-salt', 'Salt', '16 byte', r.salt) +
+    part('s-nonce', 'Nonce', '12 byte', r.nonce) +
+    part('s-ct', 'Ciphertext', body.length + ' byte', body) +
+    part('s-tag', 'Tag autentikasi', '16 byte', tag);
+}
+/* ---------- Perhitungan manual (AES-GCM) ---------- */
+const hx = u8 => Array.from(u8, b => b.toString(16).padStart(2, '0')).join('');
+const blocks16 = u8 => { const r = []; for (let i = 0; i < u8.length; i += 16) r.push(u8.slice(i, i + 16)); return r; };
+const concat = (...parts) => {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let o = 0;
+  for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+};
+const xorBytes = (a, b) => { const n = Math.min(a.length, b.length), o = new Uint8Array(n); for (let i = 0; i < n; i++) o[i] = a[i] ^ b[i]; return o; };
+const u32be = n => new Uint8Array([(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]);
+const bytesToBig = u8 => BigInt('0x' + (hx(u8) || '0'));
+const bigToBytes = x => Uint8Array.from(x.toString(16).padStart(32, '0').match(/../g), h => parseInt(h, 16));
+const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+
+/* Perkalian di medan Galois GF(2^128) sesuai NIST SP 800-38D */
+function gfKali(x, y) {
+  const R = 0xE1n << 120n;
+  let z = 0n, v = y;
+  for (let i = 0; i < 128; i++) {
+    if ((x >> BigInt(127 - i)) & 1n) z ^= v;
+    v = (v & 1n) ? (v >> 1n) ^ R : v >> 1n;
+  }
+  return z;
+}
+
+async function hitungManualAES(b64, pesan, pass) {
+  const data = fromB64(b64);
+  const salt = data.slice(0, 16), nonce = data.slice(16, 28), sisa = data.slice(28);
+  const ctAsli = sisa.slice(0, sisa.length - 16), tagAsli = sisa.slice(sisa.length - 16);
+
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveBits']);
+  const kunci = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-256' }, base, 256));
+
+  /* Satu blok AES = blok pertama hasil AES-CBC dengan IV nol (Web Crypto tidak menyediakan ECB) */
+  const cbcKey = await crypto.subtle.importKey('raw', kunci, 'AES-CBC', false, ['encrypt']);
+  const E = async blok => new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-CBC', iv: new Uint8Array(16) }, cbcKey, blok)).slice(0, 16);
+
+  const blokPesan = blocks16(new TextEncoder().encode(pesan));
+  const chunks = [], detail = [];
+  for (let i = 0; i < blokPesan.length; i++) {
+    const counter = concat(nonce, u32be(i + 2));
+    const ks = await E(counter);
+    const hasil = xorBytes(blokPesan[i], ks);
+    chunks.push(hasil);
+    if (i < 3) detail.push({ counter, ks, blok: blokPesan[i], hasil });
+  }
+  const ct = concat(...chunks);
+
+  const h = bytesToBig(await E(new Uint8Array(16)));
+  const padded = concat(ct, new Uint8Array((16 - (ct.length % 16)) % 16));
+  const lenBlok = new Uint8Array(16);
+  new DataView(lenBlok.buffer).setBigUint64(8, BigInt(ct.length * 8));
+  let y = 0n;
+  for (const blok of [...blocks16(padded), lenBlok]) y = gfKali(y ^ bytesToBig(blok), h);
+  const ghash = bigToBytes(y);
+  const eJ0 = await E(concat(nonce, u32be(1)));
+  const tag = xorBytes(eJ0, ghash);
+
+  return {
+    salt, nonce, kunci, detail, nBlok: blokPesan.length, ctLen: ct.length,
+    ctOk: sameBytes(ct, ctAsli), h: bigToBytes(h), ghash, eJ0, tag, tagOk: sameBytes(tag, tagAsli),
+    total: data.length, b64Len: b64.length
+  };
+}
+
+const mrow = (k, v) => `<div class="mrow"><span class="k">${k}</span><code>${v}</code></div>`;
+const mstep = (judul, isi) => `<div class="mstep"><h3>${judul}</h3>${isi}</div>`;
+const cocok = ok => `<span class="pill ${ok ? 'ok' : 'bad'}">Cocok dengan hasil enkripsi: ${ok ? 'YA' : 'TIDAK'}</span>`;
+let manualSeq = 0, lastEncB64 = '';
+
+async function renderManualAES(b64, pesan, pass) {
+  const box = $('a-manual');
+  const seq = ++manualSeq;
+  box.innerHTML = '<p class="note">Menghitung ulang langkah GCM…</p>';
+  try {
+    const m = await hitungManualAES(b64, pesan, pass);
+    if (seq !== manualSeq) return;
+    const blok = m.detail.map((d, i) =>
+      `<div class="mblok"><span class="label">Blok ${i + 1}</span>${mrow('counter', hx(d.counter))}${mrow('keystream', hx(d.ks))}${mrow('plaintext', hx(d.blok))}${mrow('ciphertext', hx(d.hasil))}</div>`).join('');
+    box.innerHTML =
+      mstep('Langkah 1. Kunci dari kata sandi (PBKDF2-HMAC-SHA256, 600000 iterasi)',
+        mrow('Salt (16 byte)', hx(m.salt)) + mrow('Nonce (12 byte)', hx(m.nonce)) + mrow('Kunci (32 byte)', hx(m.kunci))) +
+      mstep('Langkah 2. Enkripsi per blok 16 byte (mode counter)',
+        '<p>keystream = AES(kunci, nonce + counter), lalu ciphertext = plaintext XOR keystream. Counter blok pertama adalah 2, karena counter 1 dipakai untuk tag.</p>' +
+        (blok || '<p>Pesan kosong, tidak ada blok data.</p>') +
+        (m.nBlok > 3 ? `<p>… ${m.nBlok - 3} blok lainnya dihitung dengan cara yang sama.</p>` : '') +
+        cocok(m.ctOk)) +
+      mstep('Langkah 3. Tag autentikasi (GHASH)',
+        '<p>H = AES(kunci, 16 byte nol). Tiap blok ciphertext diproses dengan Y = (Y XOR blok) × H di medan Galois GF(2<sup>128</sup>). Blok terakhir berisi panjang data: 0 bit untuk AAD dan panjang ciphertext. Tag = AES(kunci, nonce + counter 1) XOR hasil GHASH.</p>' +
+        mrow('H', hx(m.h)) + mrow('GHASH', hx(m.ghash)) + mrow('AES(kunci, J0)', hx(m.eJ0)) + mrow('Tag (16 byte)', hx(m.tag)) +
+        cocok(m.tagOk)) +
+      mstep('Langkah 4. Susunan data yang dikirim',
+        `<p>salt 16 + nonce 12 + ciphertext ${m.ctLen} + tag 16 = ${m.total} byte. Ditulis sebagai base64 menjadi ${m.b64Len} karakter.</p>`);
+  } catch (e) {
+    if (seq !== manualSeq) return;
+    box.innerHTML = `<p class="error">${esc(e.userMessage || e.message)}</p>`;
+  }
+}
+
+async function doEncrypt() {
+  const btn = $('a-enc-btn');
+  const err = $('a-err');
+  err.textContent = '';
+  const pass = $('a-pass').value;
+  if (!pass) { err.textContent = 'Isi kata sandi terlebih dahulu.'; return; }
+  btn.disabled = true; btn.textContent = 'Memproses…';
+  try {
+    const t0 = performance.now();
+    const pesan = $('a-msg').value;
+    const r = await aesEncrypt(pesan, pass);
+    $('a-out').textContent = r.b64;
+    flash($('a-out'));
+    $('a-time').textContent = `Selesai dalam ${Math.round(performance.now() - t0)} ms. Total ${r.all.length} byte.`;
+    renderParts(r);
+    lastEncB64 = r.b64;
+    renderManualAES(r.b64, pesan, pass);
+    $('a-dtext').value = r.b64;
+    $('a-dpass').value = pass;
+    $('a-dec').textContent = '';
+    $('a-dstatus').textContent = ''; $('a-dstatus').className = 'status';
+  } catch (e) {
+    err.textContent = e.userMessage || ('Enkripsi gagal: ' + e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Enkripsi';
+  }
+}
+async function doDecrypt() {
+  const btn = $('a-dec-btn');
+  const out = $('a-dec');
+  const st = $('a-dstatus');
+  btn.disabled = true; btn.textContent = 'Memproses…';
+  try {
+    const plain = await aesDecrypt($('a-dtext').value, $('a-dpass').value);
+    out.textContent = plain;
+    flash(out);
+    st.textContent = 'Berhasil. Tag autentikasi cocok.'; st.className = 'status ok';
+  } catch (e) {
+    out.textContent = '';
+    st.textContent = e.userMessage || 'Dekripsi gagal.'; st.className = 'status bad';
+  } finally {
+    btn.disabled = false; btn.textContent = 'Dekripsi';
+  }
+}
+$('a-enc-btn').addEventListener('click', doEncrypt);
+$('a-dec-btn').addEventListener('click', doDecrypt);
+$('a-tamper-btn').addEventListener('click', () => {
+  let data;
+  try { data = fromB64($('a-dtext').value); } catch (e) { data = null; }
+  if (!data || data.length < 44) {
+    const st = $('a-dstatus');
+    st.textContent = 'Isi teks terenkripsi yang valid terlebih dahulu.'; st.className = 'status bad';
+    return;
+  }
+  data[28] ^= 1;
+  $('a-dtext').value = toB64(data);
+  doDecrypt();
+});
+$('a-reset-btn').addEventListener('click', () => {
+  if (!lastEncB64) return;
+  $('a-dtext').value = lastEncB64;
+  const st = $('a-dstatus');
+  $('a-dec').textContent = '';
+  st.textContent = 'Data dikembalikan ke hasil enkripsi terakhir. Tekan Dekripsi.'; st.className = 'status';
+});
+$('a-show').addEventListener('change', e => { $('a-pass').type = e.target.checked ? 'text' : 'password'; });
+
+/* ---------- Simulasi pengiriman pesan ---------- */
+const METHOD_TEXT = {
+  caesar: 'Caesar Cipher menggeser setiap huruf sejauh angka rahasia. Cepat dihitung, tetapi mudah dibongkar.',
+  vigenere: 'Vigenère Cipher memakai sebuah kata sebagai kunci, sehingga pergeserannya berganti-ganti di sepanjang pesan.',
+  aes: 'AES-GCM adalah sandi modern. Kata sandimu diubah menjadi kunci 256 bit, dan hasilnya dilengkapi tag keaslian.',
+  combo: 'Kombinasi: pesan diacak dengan Vigenère lebih dulu, lalu hasilnya dikunci lagi dengan AES-GCM. Penerima membuka kedua lapisan dengan urutan terbalik.'
+};
+const EVE_TEXT = {
+  caesar: 'Polanya masih ada. Huruf yang sering muncul tetap sering muncul, jadi sandi ini mudah dianalisis.',
+  vigenere: 'Huruf yang sama bisa berubah menjadi huruf berbeda, tetapi kunci pendek yang berulang masih meninggalkan jejak.',
+  aes: 'Yang terlihat hanya karakter acak. Tidak ada pola yang bisa dianalisis.',
+  combo: 'Yang terlihat hanya hasil AES-GCM. Lapisan Vigenère di dalamnya tidak terjangkau sebelum AES dibuka.'
+};
+const demo = { method: 'caesar', wrong: false, cipher: null };
+let senderSeq = 0, receiverSeq = 0;
+const timers = {};
+const later = (name, fn, ms) => { clearTimeout(timers[name]); timers[name] = setTimeout(fn, ms); };
+const heavy = () => demo.method === 'aes' || demo.method === 'combo';
+const setBusy = on => { $('d-busy').hidden = !on; };
+
+function readShift(id) {
+  const raw = $(id).value.trim();
+  if (raw === '' || !Number.isInteger(Number(raw))) throw bad('Pergeseran harus berupa bilangan bulat, misalnya 5 atau -3.');
+  return Number(raw);
+}
+function readVKey(id) {
+  const v = $(id).value;
+  if (!/[A-Za-z]/.test(v)) throw bad('Kunci Vigenère harus berisi minimal satu huruf A sampai Z.');
+  return v;
+}
+function readPass(id) {
+  const v = $(id).value;
+  if (!v) throw bad('Isi kata sandi terlebih dahulu.');
+  return v;
+}
+
+function syncFields() {
+  document.querySelectorAll('#panel-intro [data-for]').forEach(el => {
+    el.hidden = !el.dataset.for.split(' ').includes(demo.method);
+  });
+  $('d-recv-keys').hidden = !demo.wrong;
+  $('d-method-text').textContent = METHOD_TEXT[demo.method];
+  $('d-eve-note').textContent = EVE_TEXT[demo.method];
+  $('d-s-mid-wrap').hidden = demo.method !== 'combo';
+  $('d-r-mid-wrap').hidden = demo.method !== 'combo';
+}
+function wrongKey(k) {
+  const c = cleanKey(k);
+  if (!c) return 'A';
+  return A((c.charCodeAt(0) - 65 + 1) % 26) + c.slice(1);
+}
+function prefillWrong() {
+  const s = parseInt($('d-shift').value, 10);
+  $('r-shift').value = String((Number.isNaN(s) ? 0 : s) + 1);
+  $('r-vkey').value = wrongKey($('d-vkey').value);
+  $('r-pass').value = $('d-pass').value + '!';
+}
+
+async function runSender() {
+  const seq = ++senderSeq;
+  const m = demo.method;
+  const msg = $('d-msg').value;
+  const err = $('d-err');
+  err.textContent = '';
+  if (heavy()) setBusy(true);
+  try {
+    let mid = null, final;
+    if (m === 'caesar') {
+      final = caesar(msg, readShift('d-shift')).out;
+    } else if (m === 'vigenere') {
+      final = vigenere(msg, readVKey('d-vkey'), 1).out;
+    } else if (m === 'aes') {
+      final = (await aesEncrypt(msg, readPass('d-pass'))).b64;
+    } else {
+      const key = readVKey('d-vkey');
+      const pass = readPass('d-pass');
+      mid = vigenere(msg, key, 1).out;
+      final = (await aesEncrypt(mid, pass)).b64;
+    }
+    if (seq !== senderSeq) return;
+    demo.cipher = { final, mid, msg, method: m };
+  } catch (e) {
+    if (seq !== senderSeq) return;
+    demo.cipher = null;
+    err.textContent = e.userMessage || ('Terjadi kesalahan: ' + e.message);
+  }
+  $('d-s-msg').textContent = msg || '(pesan kosong)';
+  $('d-s-mid').textContent = demo.cipher && demo.cipher.mid != null ? demo.cipher.mid : '';
+  $('d-eve').textContent = demo.cipher ? demo.cipher.final : '';
+  flash($('d-eve'));
+  runReceiver();
+}
+
+async function runReceiver() {
+  const seq = ++receiverSeq;
+  const c = demo.cipher;
+  const pill = $('d-r-status');
+  const setPill = (cls, text) => { pill.className = 'pill ' + cls; pill.textContent = text; };
+  if (!c) {
+    $('d-r-out').textContent = '';
+    $('d-r-mid').textContent = '';
+    setPill('idle', 'Menunggu pesan yang valid');
+    setBusy(false);
+    return;
+  }
+  const m = c.method;
+  const ids = demo.wrong
+    ? { shift: 'r-shift', vkey: 'r-vkey', pass: 'r-pass' }
+    : { shift: 'd-shift', vkey: 'd-vkey', pass: 'd-pass' };
+  if (heavy()) setBusy(true);
+  let out = '', mid = '', failed = '';
+  try {
+    if (m === 'caesar') {
+      out = caesar(c.final, -readShift(ids.shift)).out;
+    } else if (m === 'vigenere') {
+      out = vigenere(c.final, readVKey(ids.vkey), -1).out;
+    } else if (m === 'aes') {
+      out = await aesDecrypt(c.final, readPass(ids.pass));
+    } else {
+      const key = readVKey(ids.vkey);
+      const pass = readPass(ids.pass);
+      mid = await aesDecrypt(c.final, pass);
+      if (seq === receiverSeq) $('d-r-mid').textContent = mid;
+      out = vigenere(mid, key, -1).out;
+    }
+  } catch (e) {
+    failed = e.userMessage || e.message;
+  }
+  if (seq !== receiverSeq) return;
+  $('d-r-out').textContent = failed ? '' : out;
+  if (failed) $('d-r-mid').textContent = '';
+  else if (m === 'combo') $('d-r-mid').textContent = mid;
+  if (failed) setPill('bad', 'Ditolak. ' + failed);
+  else if (out === c.msg) setPill('ok', 'Kunci cocok. Pesan kembali utuh.');
+  else setPill('bad', 'Kunci tidak cocok. Teks terbaca, tetapi bukan pesan asli.');
+  flash($('d-r-out'));
+  flash(pill);
+  setBusy(false);
+}
+
+const schedSender = () => later('s', runSender, heavy() ? 450 : 0);
+const schedReceiver = () => later('r', runReceiver, heavy() ? 450 : 0);
+
+document.querySelectorAll('[data-method]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    demo.method = btn.dataset.method;
+    document.querySelectorAll('[data-method]').forEach(b => b.setAttribute('aria-checked', String(b === btn)));
+    syncFields();
+    if (demo.wrong) prefillWrong();
+    runSender();
+  });
+});
+['d-msg', 'd-shift', 'd-vkey', 'd-pass'].forEach(id => $(id).addEventListener('input', schedSender));
+['r-shift', 'r-vkey', 'r-pass'].forEach(id => $(id).addEventListener('input', schedReceiver));
+$('d-wrong').addEventListener('change', e => {
+  demo.wrong = e.target.checked;
+  if (demo.wrong) prefillWrong();
+  syncFields();
+  runReceiver();
+});
+
+/* ---------- Perbandingan ---------- */
+const CMP = [
+  ['Jenis', 'Klasik, substitusi monoalfabetik', 'Klasik, substitusi polialfabetik', 'Modern, sandi blok simetris dengan autentikasi (AEAD)'],
+  ['Yang diolah', 'Huruf A sampai Z', 'Huruf A sampai Z', 'Byte, jadi teks apa pun bisa diolah'],
+  ['Bentuk kunci', 'Satu angka, 0 sampai 25', 'Sebuah kata', 'Kata sandi yang diubah menjadi kunci 256 bit'],
+  ['Jumlah kemungkinan kunci', '25', '26 pangkat n, dengan n panjang kata kunci', '2 pangkat 256, sekitar 1,2 × 10^77'],
+  ['Pola bahasa pada hasil', 'Terlihat jelas', 'Tersamar sebagian', 'Hilang sepenuhnya'],
+  ['Cara membongkar', 'Coba 25 kunci atau analisis frekuensi', 'Pemeriksaan Kasiski lalu analisis frekuensi per kolom', 'Tidak ada cara praktis selain menebak kata sandi'],
+  ['Kesulitan membongkar', 'Sangat mudah, bisa dengan tangan', 'Mudah dengan bantuan komputer bila pesan cukup panjang', 'Tidak realistis dengan teknologi sekarang'],
+  ['Keaslian pesan', 'Tidak ada pemeriksaan', 'Tidak ada pemeriksaan', 'Ada, lewat tag 16 byte'],
+  ['Hasil untuk pesan yang sama', 'Selalu sama', 'Selalu sama', 'Berbeda tiap kali, karena salt dan nonce acak'],
+  ['Pemakaian sekarang', 'Belajar dan teka-teki', 'Belajar dan sejarah sandi', 'Standar industri: HTTPS, VPN, SSH, enkripsi file']
+];
+$('cmp-grid').innerHTML = CMP.map(r =>
+  `<div class="cmp-item"><h3>${esc(r[0])}</h3>` +
+  `<div class="cmp-row"><span class="dot d-c"></span><span><b>Caesar.</b> ${esc(r[1])}</span></div>` +
+  `<div class="cmp-row"><span class="dot d-v"></span><span><b>Vigenère.</b> ${esc(r[2])}</span></div>` +
+  `<div class="cmp-row"><span class="dot d-a"></span><span><b>AES-GCM.</b> ${esc(r[3])}</span></div></div>`
+).join('');
+
+/* ---------- Keadaan awal ---------- */
+syncFields();
+renderCaesar();
+renderVigenere();
+runSender();
+doEncrypt();
+enterPanel($('panel-intro'));
+</script>
+</body>
+</html>
