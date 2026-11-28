@@ -8,7 +8,6 @@ Penulis: Aditiya Nur Farid Saputra (UBSI Banyumas)
 
 | Platform | Tautan |
 |---|---|
-| Web (laptop dan HP) | https://adit-z.github.io/simulasi-kriptografi/ |
 | APK Android | [Releases](../../releases/latest) |
 | Aplikasi Windows (.exe) | [Releases](../../releases/latest) |
 | Python (Google Colab) | [![Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Adit-z/simulasi-kriptografi/blob/main/python/project_Kriptografi.ipynb) |
